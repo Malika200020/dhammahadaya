@@ -39,6 +39,7 @@ const adminWhatsappRouter = require('./routes/admin-whatsapp');
 const youtubeLiveRouter = require('./routes/youtube-live');
 const adminYoutubeLiveRouter = require('./routes/admin-youtube-live');
 const adminAdminUsersRouter = require('./routes/admin-admin-users');
+const adminGreetingsRouter = require('./routes/admin-greetings');
 
 const app = express();
 // Render (and its own edge/CDN layer) terminates TLS and forwards to this
@@ -105,6 +106,7 @@ app.use('/api/admin/inquiries', requireAdminAuth, blockUntilPasswordChanged, req
 app.use('/api/admin/newsletter-subscribers', requireAdminAuth, blockUntilPasswordChanged, requireSuperAdmin, adminNewsletterRouter);
 app.use('/api/admin/whatsapp', requireAdminAuth, blockUntilPasswordChanged, requireSuperAdmin, adminWhatsappRouter);
 app.use('/api/admin/admin-users', requireAdminAuth, blockUntilPasswordChanged, requireSuperAdmin, adminAdminUsersRouter);
+app.use('/api/admin/greetings', requireAdminAuth, blockUntilPasswordChanged, requireSuperAdmin, adminGreetingsRouter);
 
 app.use((err, req, res, next) => {
   console.error(err);

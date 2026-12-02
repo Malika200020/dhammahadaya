@@ -448,7 +448,36 @@ async function main() {
     );
   `);
 
-  console.log('Schema is up to date: admin_users, entries, session, video_series, videos, gallery_images, sponsorship_booking, meditation_application, katina_year, pohoya_calendar, special_thanks, static_document, inquiry_message, newsletter_subscriber, pdf_books, tripitaka_catalogue, youtube_live_setting.');
+  // greeting_recipient (client request, 2026-12: "send wishes" panel,
+  // modeled on a client-supplied prototype that was client-side-only —
+  // WhatsApp isn't integrated yet so only email sending is implemented
+  // here). month/day only (not a full date) because birthdays/anniversaries
+  // recur every year and the prototype never actually used the year it
+  // stored. last_sent_year prevents re-sending the same person's greeting
+  // twice in one year when the admin opens the page more than once on the
+  // matching day.
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS greeting_recipient (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+      honorific TEXT,
+      occasion_label TEXT NOT NULL DEFAULT 'උපන්දිනය',
+      month INTEGER NOT NULL CHECK (month BETWEEN 1 AND 12),
+      day INTEGER NOT NULL CHECK (day BETWEEN 1 AND 31),
+      email TEXT NOT NULL,
+      message_text TEXT NOT NULL,
+      auto_send BOOLEAN NOT NULL DEFAULT true,
+      last_sent_year INTEGER,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+  `);
+  await client.query(`
+    CREATE INDEX IF NOT EXISTS idx_greeting_recipient_month_day
+      ON greeting_recipient (month, day);
+  `);
+
+  console.log('Schema is up to date: admin_users, entries, session, video_series, videos, gallery_images, sponsorship_booking, meditation_application, katina_year, pohoya_calendar, special_thanks, static_document, inquiry_message, newsletter_subscriber, pdf_books, tripitaka_catalogue, youtube_live_setting, greeting_recipient.');
   await client.end();
 }
 

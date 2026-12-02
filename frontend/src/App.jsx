@@ -54,6 +54,7 @@ import { AdminNewsletterSubscribersPage } from './pages/admin/AdminNewsletterSub
 import { AdminTripitakaCatalogueListPage } from './pages/admin/AdminTripitakaCatalogueListPage';
 import { AdminTripitakaCatalogueFormPage } from './pages/admin/AdminTripitakaCatalogueFormPage';
 import { AdminWhatsappPage } from './pages/admin/AdminWhatsappPage';
+import { AdminGreetingsPage } from './pages/admin/AdminGreetingsPage';
 import { AdminYouTubeLivePage } from './pages/admin/AdminYouTubeLivePage';
 import { AdminChangePasswordPage } from './pages/admin/AdminChangePasswordPage';
 import { AdminChangeOwnPasswordPage } from './pages/admin/AdminChangeOwnPasswordPage';
@@ -251,6 +252,7 @@ export function App() {
               <Route path="/admin/inquiries" element={<AdminInquiriesPage />} />
               <Route path="/admin/newsletter-subscribers" element={<AdminNewsletterSubscribersPage />} />
               <Route path="/admin/whatsapp" element={<AdminWhatsappPage />} />
+              <Route path="/admin/greetings" element={<AdminGreetingsPage />} />
               <Route path="/admin/admin-users" element={<AdminAdminUsersPage />} />
               <Route path="/admin/change-my-password" element={<AdminChangeOwnPasswordPage />} />
             </Route>

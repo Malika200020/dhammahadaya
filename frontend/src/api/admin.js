@@ -233,6 +233,22 @@ export const deleteCatalogueRow = (id) =>
 // --- whatsapp ---
 export const getWhatsappStatus = () => request('/api/admin/whatsapp/status');
 
+// --- greetings (wishes) ---
+export const listAdminGreetings = () => request('/api/admin/greetings');
+
+export const createGreeting = (recipient) =>
+  request('/api/admin/greetings', { method: 'POST', ...jsonBody(recipient) });
+
+export const updateGreeting = (id, recipient) =>
+  request(`/api/admin/greetings/${id}`, { method: 'PUT', ...jsonBody(recipient) });
+
+export const toggleGreetingAutoSend = (id, autoSend) =>
+  request(`/api/admin/greetings/${id}/auto-send`, { method: 'PUT', ...jsonBody({ autoSend }) });
+
+export const deleteGreeting = (id) => request(`/api/admin/greetings/${id}`, { method: 'DELETE' });
+
+export const sendGreetingEmail = (id) => request(`/api/admin/greetings/${id}/send-email`, { method: 'POST' });
+
 // --- uploads ---
 export async function uploadImage(file) {
   const formData = new FormData();

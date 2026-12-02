@@ -86,6 +86,9 @@ export function AdminLayout() {
               <NavLink to="/admin/whatsapp" className={navLinkClass}>
                 WhatsApp
               </NavLink>
+              <NavLink to="/admin/greetings" className={navLinkClass}>
+                Wishes
+              </NavLink>
               <hr />
             </>
           ) : null}
