@@ -249,10 +249,29 @@ function bookingDateChangedEmail(previousDate, booking) {
   });
 }
 
+// booked, sent once in the 7 days before the date (client request, 2026-12)
+// — see admin-sponsorship.js's send-reminder route for when this fires.
+function bookingReminderEmail(booking) {
+  return composeBookingEmail({
+    subject: 'Reminder: your sponsorship booking is coming up',
+    greetingName: booking.name,
+    introLines: [
+      `This is a friendly reminder that your sponsorship booking is coming up on ${formatDate(booking.date)}.`,
+      'We look forward to receiving your generous offering on this day.',
+    ],
+    detailRows: [
+      ['Date', formatDate(booking.date)],
+      ['Objective', booking.objective],
+    ],
+    closingLines: ['Thank you for your generosity — may the Triple Gem protect you.', 'Dhammahadaya Forest Monastery'],
+  });
+}
+
 module.exports = {
   bookingReceivedEmail,
   bookingConfirmedEmail,
   bookingDeclinedEmail,
   bookingCancelledEmail,
   bookingDateChangedEmail,
+  bookingReminderEmail,
 };

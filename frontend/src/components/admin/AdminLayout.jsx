@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Outlet, NavLink, useLocation } from 'react-router-dom';
 import { useAdminSession } from '../../hooks/useAdminSession';
+import { listAdminBookings, sendBookingReminder } from '../../api/admin';
 import { ENTRY_TYPES } from '../../config/entryTypes';
 import { PDF_BOOK_CATEGORIES } from '../../config/pdfBookCategories';
 import './AdminLayout.css';
@@ -9,17 +10,51 @@ function navLinkClass({ isActive }) {
   return `admin-layout__link${isActive ? ' admin-layout__link--active' : ''}`;
 }
 
+function isoDatePlusDays(days) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 export function AdminLayout() {
   const { session, logout } = useAdminSession();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const location = useLocation();
   const isSuperAdmin = session?.role === 'super_admin';
+  const reminderCheckedRef = useRef(false);
 
   // Close the drawer automatically on navigation — otherwise picking a
   // section from the mobile menu would leave it covering the new page.
   useEffect(() => {
     setSidebarOpen(false);
   }, [location.pathname]);
+
+  // Sponsorship reminders (client request, 2026-12): checked here, in the
+  // layout every admin page renders inside, rather than only on the
+  // Sponsorship Bookings page itself — that page defaults to its "Pending"
+  // tab and only fetches "booked" rows when that tab is picked, which would
+  // make a reminder depend on the admin happening to click that specific
+  // tab. There's no server-side scheduler (Render free tier sleeps when
+  // idle — same reason the wishes feature polls on page load instead), so
+  // this is the best-effort stand-in: it runs once per login, for any
+  // super admin, on whichever admin page they land on first. "Due" means
+  // the date is within the next 7 days and no reminder has gone out yet —
+  // not an exact 7-days-out match — so a booking still gets reminded even
+  // if no super admin happened to log in on that exact day.
+  useEffect(() => {
+    if (!isSuperAdmin || reminderCheckedRef.current) return;
+    reminderCheckedRef.current = true;
+    const from = isoDatePlusDays(0);
+    const to = isoDatePlusDays(7);
+    listAdminBookings('booked')
+      .then((d) => {
+        const due = (d.bookings || []).filter((b) => !b.reminder_sent_at && b.date >= from && b.date <= to);
+        due.forEach((b) => {
+          sendBookingReminder(b.id).catch(() => {});
+        });
+      })
+      .catch(() => {});
+  }, [isSuperAdmin]);
 
   return (
     <div className="admin-layout">

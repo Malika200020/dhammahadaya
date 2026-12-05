@@ -191,6 +191,16 @@ async function main() {
     );
   `);
   await client.query(`ALTER TABLE sponsorship_booking ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMPTZ;`);
+  // 7-day-before-the-date sponsor reminder (client request, 2026-12). NULL
+  // until sent; set once by the send-reminder route and reset back to NULL
+  // on a date change (admin-sponsorship.js's PATCH) so a rescheduled
+  // booking gets a fresh reminder for its new date instead of staying
+  // permanently "already sent". There's no scheduler sending these on a
+  // fixed day (same Render-free-tier constraint as greeting_recipient) — a
+  // reminder is due any time its date is within the next 7 days and this
+  // is still NULL, caught whenever a super admin next opens the admin
+  // panel (see frontend/src/components/admin/AdminLayout.jsx).
+  await client.query(`ALTER TABLE sponsorship_booking ADD COLUMN IF NOT EXISTS reminder_sent_at TIMESTAMPTZ;`);
   // 'cancelled' added for admin-cancel-after-confirm (a booked date the
   // monastery later withdraws) — distinct from 'declined' (a pending
   // request never confirmed in the first place), so admin reporting and the

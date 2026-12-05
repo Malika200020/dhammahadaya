@@ -1,6 +1,13 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
-import { Check, X, Pencil, Ban } from 'lucide-react';
-import { listAdminBookings, confirmBooking, declineBooking, cancelBooking, updateBooking } from '../../api/admin';
+import { Check, X, Pencil, Ban, BellRing } from 'lucide-react';
+import {
+  listAdminBookings,
+  confirmBooking,
+  declineBooking,
+  cancelBooking,
+  updateBooking,
+  sendBookingReminder,
+} from '../../api/admin';
 import { LoadingState } from '../../components/LoadingState';
 import './AdminSponsorshipListPage.css';
 
@@ -174,7 +181,23 @@ export function AdminSponsorshipListPage() {
     }
   }
 
-  const columnCount = 7;
+  // Manual override for the auto-check in AdminLayout.jsx — lets an admin
+  // send (or resend) the 7-days-before reminder on demand, e.g. to confirm
+  // it went out, or to send it early.
+  async function handleSendReminder(id) {
+    setBusyId(id);
+    setError(null);
+    try {
+      await sendBookingReminder(id);
+      load();
+    } catch (err) {
+      setError(`Failed to send reminder for booking #${id}: ${err.message}`);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const columnCount = 8;
 
   return (
     <div className="admin-sponsorship">
@@ -209,6 +232,7 @@ export function AdminSponsorshipListPage() {
               <th>Phone</th>
               <th>Objective</th>
               <th>Status</th>
+              <th>Reminder</th>
               <th />
             </tr>
           </thead>
@@ -229,6 +253,9 @@ export function AdminSponsorshipListPage() {
                   </td>
                   <td data-label="Status">
                     <span className={`admin-sponsorship__status admin-sponsorship__status--${b.status}`}>{b.status}</span>
+                  </td>
+                  <td data-label="Reminder">
+                    {b.status === 'booked' ? (b.reminder_sent_at ? formatDate(b.reminder_sent_at) : 'Not sent yet') : '—'}
                   </td>
                   <td className="admin-sponsorship__actions">
                     {b.status === 'pending' ? (
@@ -263,6 +290,15 @@ export function AdminSponsorshipListPage() {
                         >
                           <Pencil size={14} aria-hidden="true" />
                           {editingId === b.id ? 'Close' : 'Edit'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--secondary btn--sm admin-sponsorship__action-btn"
+                          disabled={busyId === b.id}
+                          onClick={() => handleSendReminder(b.id)}
+                        >
+                          <BellRing size={14} aria-hidden="true" />
+                          {b.reminder_sent_at ? 'Resend reminder' : 'Send reminder'}
                         </button>
                         <button
                           type="button"

@@ -6,6 +6,7 @@ const {
   bookingDeclinedEmail,
   bookingCancelledEmail,
   bookingDateChangedEmail,
+  bookingReminderEmail,
 } = require('../email/bookingEmailTemplates');
 const { sendWhatsappMessage } = require('../whatsapp');
 
@@ -151,6 +152,44 @@ router.post('/:id/cancel', async (req, res, next) => {
   }
 });
 
+// POST /api/admin/sponsorship/:id/send-reminder — a 7-days-before-the-date
+// reminder for a booked (confirmed) booking. Called both automatically (by
+// the frontend, for bookings it finds due — see AdminLayout.jsx) and
+// manually via a button on the list page. Scoped to 'booked' for the same
+// reason confirm/decline/cancel are: a pending/declined/cancelled booking
+// has no confirmed date left to remind anyone about.
+router.post('/:id/send-reminder', async (req, res, next) => {
+  try {
+    const result = await pool.query(`SELECT * FROM sponsorship_booking WHERE id = $1 AND status = 'booked';`, [req.params.id]);
+    const booking = result.rows[0];
+    if (!booking) {
+      const existing = await pool.query('SELECT status FROM sponsorship_booking WHERE id = $1;', [req.params.id]);
+      if (!existing.rows[0]) return res.status(404).json({ error: 'Not found' });
+      return res.status(409).json({ error: `Only a booked (confirmed) booking can be reminded — this one is ${existing.rows[0].status}` });
+    }
+
+    // Unlike confirm/decline/cancel (where the status change is the primary
+    // action and the email is a best-effort extra), sending the email *is*
+    // the action here — so unlike those routes, a failed send must NOT mark
+    // reminder_sent_at, leaving it eligible to be retried on the next check
+    // instead of silently never reminding this sponsor.
+    try {
+      await sendEmail({ to: booking.email, ...bookingReminderEmail(booking) });
+    } catch (emailErr) {
+      console.error('Failed to send sponsorship reminder email:', emailErr);
+      return res.status(502).json({ error: 'Failed to send the reminder email', emailSent: false });
+    }
+
+    const updated = await pool.query(
+      `UPDATE sponsorship_booking SET reminder_sent_at = now() WHERE id = $1 RETURNING *;`,
+      [booking.id]
+    );
+    res.json({ booking: updated.rows[0], emailSent: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // PATCH /api/admin/sponsorship/:id — edit a booked (confirmed) booking's
 // fields. Scoped to 'booked' only: a pending booking is edited by the
 // sponsor re-submitting (or admin declining and letting them resubmit), and
@@ -194,7 +233,11 @@ router.patch('/:id', async (req, res, next) => {
     const fields = Object.keys(updates);
     if (fields.length === 0) return res.status(400).json({ error: 'No editable fields provided' });
 
-    const setClause = fields.map((f, i) => `${f} = $${i + 2}`).join(', ');
+    // A date edit clears any already-sent reminder so the new date gets its
+    // own fresh 7-days-before reminder instead of staying marked "sent" for
+    // a date it was never actually sent for.
+    const setClause =
+      fields.map((f, i) => `${f} = $${i + 2}`).join(', ') + (fields.includes('date') ? ', reminder_sent_at = NULL' : '');
     const values = fields.map((f) => (typeof updates[f] === 'string' ? updates[f].trim() : updates[f]));
 
     let result;

@@ -147,6 +147,9 @@ export const cancelBooking = (id) =>
 export const updateBooking = (id, data) =>
   request(`/api/admin/sponsorship/${id}`, { method: 'PATCH', ...jsonBody(data) });
 
+export const sendBookingReminder = (id) =>
+  request(`/api/admin/sponsorship/${id}/send-reminder`, { method: 'POST' });
+
 // --- meditation applications ---
 export const listAdminMeditationApplications = () => request('/api/admin/meditation-applications');
 
