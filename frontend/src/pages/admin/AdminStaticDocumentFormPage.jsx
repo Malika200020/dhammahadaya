@@ -1,16 +1,20 @@
 import { useEffect, useState } from 'react';
 import { getAdminStaticDocument, updateStaticDocument } from '../../api/admin';
-import { RichTextEditor } from '../../components/admin/RichTextEditor';
 import './AdminStaticDocumentFormPage.css';
 
 // One editor for both single-record documents (build-spec §17.3/§17.4),
 // configured by `slug` — no create/delete, the slug is fixed and seeded.
 // There's no list to navigate back to (each is its own standalone page in
 // the nav), so saving just confirms in place rather than redirecting.
+//
+// The "Body" rich-text field was removed (client request, 2026-12: "he do
+// not want the text cards and only images would be enough" — see
+// StaticDocumentPage.jsx, which no longer renders it either). The record's
+// `body` column still exists and is just saved as '' here rather than
+// dropped from the schema.
 export function AdminStaticDocumentFormPage({ slug }) {
   const [titleEn, setTitleEn] = useState('');
   const [titleSi, setTitleSi] = useState('');
-  const [body, setBody] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
@@ -21,7 +25,6 @@ export function AdminStaticDocumentFormPage({ slug }) {
       .then((d) => {
         setTitleEn(d.document.title_en ?? '');
         setTitleSi(d.document.title_si);
-        setBody(d.document.body);
         setLoaded(true);
       })
       .catch((err) => setError(err.message));
@@ -33,7 +36,7 @@ export function AdminStaticDocumentFormPage({ slug }) {
     setError(null);
     setSuccess(false);
     try {
-      await updateStaticDocument(slug, { title_en: titleEn || null, title_si: titleSi, body });
+      await updateStaticDocument(slug, { title_en: titleEn || null, title_si: titleSi, body: '' });
       setSuccess(true);
     } catch (err) {
       setError(err.message);
@@ -55,10 +58,6 @@ export function AdminStaticDocumentFormPage({ slug }) {
         <label>
           Title (Sinhala) *
           <input value={titleSi} onChange={(e) => setTitleSi(e.target.value)} required />
-        </label>
-        <label>
-          Body *
-          <RichTextEditor value={body} onChange={setBody} />
         </label>
 
         {error ? <p className="admin-static-document-form__error">{error}</p> : null}

@@ -31,3 +31,127 @@
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
+
+/* --featured: a large first image + thumbnail strip below it, every image
+   clickable into the lightbox (client request, 2026-12). */
+.photo-gallery--featured {
+  display: block;
+}
+
+.photo-gallery__main {
+  margin: 0;
+  cursor: pointer;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  transition: box-shadow var(--duration-base) var(--ease-standard);
+}
+
+.photo-gallery__main:hover {
+  box-shadow: var(--shadow-md);
+}
+
+.photo-gallery__main img {
+  width: 100%;
+  max-height: 480px;
+  object-fit: cover;
+  display: block;
+}
+
+.photo-gallery__main figcaption {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.photo-gallery--featured .photo-gallery__thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.photo-gallery--featured .photo-gallery__item {
+  cursor: pointer;
+}
+
+.photo-gallery__lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.85);
+  padding: var(--space-5);
+}
+
+.photo-gallery__lightbox-figure {
+  margin: 0;
+  max-width: min(90vw, 1000px);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.photo-gallery__lightbox-img {
+  max-width: 100%;
+  max-height: 80vh;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+}
+
+.photo-gallery__lightbox-caption {
+  margin-top: var(--space-2);
+  color: var(--color-white);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+.photo-gallery__lightbox-close {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.15);
+  color: var(--color-white);
+  font-size: 1.75rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.photo-gallery__lightbox-close:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.photo-gallery__lightbox-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 48px;
+  height: 48px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.15);
+  color: var(--color-white);
+  font-size: 2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.photo-gallery__lightbox-nav:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.photo-gallery__lightbox-nav--prev {
+  left: var(--space-4);
+}
+
+.photo-gallery__lightbox-nav--next {
+  right: var(--space-4);
+}

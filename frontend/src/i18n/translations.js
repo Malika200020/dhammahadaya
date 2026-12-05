@@ -67,6 +67,9 @@ export const translations = {
   'dictionary.sinhalaSearchPlaceholder': { en: 'Search Sinhala word...', si: 'වචනය සොයන්න...' },
   'tripitakaCatalogue.searchPlaceholder': { en: 'Search sutta name, nikaya, vagga...', si: 'සූත්‍ර නාමය සොයන්න...' },
   'photoGallery.loading': { en: 'Loading photos…', si: 'ඡායාරූප පූරණය වෙමින්...' },
+  'photoGallery.close': { en: 'Close', si: 'වසන්න' },
+  'photoGallery.previous': { en: 'Previous image', si: 'පෙර ඡායාරූපය' },
+  'photoGallery.next': { en: 'Next image', si: 'ඊළඟ ඡායාරූපය' },
 
   // --- Booking calendar (shared component) ---
   'calendar.month': { en: 'Month', si: 'මාසය' },
@@ -160,6 +163,7 @@ export const translations = {
   'katina.organizers': { en: 'Organizers', si: 'සංවිධායකයින්' },
   'katina.organizersTba': { en: 'Organizers to be announced.', si: 'සංවිධායකයින් පසුව නිවේදනය කෙරේ.' },
   'katina.noYearsYet': { en: 'No Katina years published yet.', si: 'තවම කඨින වර්ෂ ප්‍රකාශයට පත් කර නැත.' },
+  'katina.currentYearBadge': { en: 'Current Year', si: 'වර්තමාන වර්ෂය' },
 
   // --- Sathara Pohoya Calendar ---
   'pohoya.noCalendarsYet': { en: 'No calendars published yet.', si: 'තවම දින දර්ශන ප්‍රකාශයට පත් කර නැත.' },
