@@ -31,10 +31,10 @@ export function AboutPage() {
 
       {/* [CONTENT — English/Sinhala, migrate verbatim] build-spec §14 */}
       <div className="about__text card">
-        <p className="about__reg-no">{content.registrationNo}</p>
         {content.paragraphs.map((paragraph, i) => (
           <p key={i}>{paragraph}</p>
         ))}
+        <p className="about__reg-no">{content.registrationNo}</p>
       </div>
 
       {/* Sinhala added 2026-10 — English-only until then (added 2026-09,
