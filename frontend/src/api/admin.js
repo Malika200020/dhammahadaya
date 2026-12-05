@@ -150,6 +150,12 @@ export const updateBooking = (id, data) =>
 export const sendBookingReminder = (id) =>
   request(`/api/admin/sponsorship/${id}/send-reminder`, { method: 'POST' });
 
+export const toggleBookingAutoRemind = (id, autoRemind) =>
+  request(`/api/admin/sponsorship/${id}/auto-remind`, { method: 'PUT', ...jsonBody({ autoRemind }) });
+
+export const deleteBooking = (id) =>
+  request(`/api/admin/sponsorship/${id}`, { method: 'DELETE' });
+
 // --- meditation applications ---
 export const listAdminMeditationApplications = () => request('/api/admin/meditation-applications');
 

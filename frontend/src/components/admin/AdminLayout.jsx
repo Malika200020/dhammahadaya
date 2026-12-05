@@ -38,17 +38,22 @@ export function AdminLayout() {
   // idle — same reason the wishes feature polls on page load instead), so
   // this is the best-effort stand-in: it runs once per login, for any
   // super admin, on whichever admin page they land on first. "Due" means
-  // the date is within the next 7 days and no reminder has gone out yet —
-  // not an exact 7-days-out match — so a booking still gets reminded even
-  // if no super admin happened to log in on that exact day.
+  // the date is within the next 14 days (changed from an initial 7, per
+  // later client feedback) and no reminder has gone out yet — not an exact
+  // 14-days-out match — so a booking still gets reminded even if no super
+  // admin happened to log in on that exact day. auto_remind lets an admin
+  // opt a specific booking out of this automatic check entirely (client
+  // request, 2026-12) — it has no effect on the manual send-reminder button.
   useEffect(() => {
     if (!isSuperAdmin || reminderCheckedRef.current) return;
     reminderCheckedRef.current = true;
     const from = isoDatePlusDays(0);
-    const to = isoDatePlusDays(7);
+    const to = isoDatePlusDays(14);
     listAdminBookings('booked')
       .then((d) => {
-        const due = (d.bookings || []).filter((b) => !b.reminder_sent_at && b.date >= from && b.date <= to);
+        const due = (d.bookings || []).filter(
+          (b) => b.auto_remind && !b.reminder_sent_at && b.date >= from && b.date <= to
+        );
         due.forEach((b) => {
           sendBookingReminder(b.id).catch(() => {});
         });

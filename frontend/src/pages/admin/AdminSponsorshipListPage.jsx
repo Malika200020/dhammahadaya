@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
-import { Check, X, Pencil, Ban, BellRing } from 'lucide-react';
+import { Check, X, Pencil, Ban, BellRing, Trash2 } from 'lucide-react';
 import {
   listAdminBookings,
   confirmBooking,
@@ -7,6 +7,8 @@ import {
   cancelBooking,
   updateBooking,
   sendBookingReminder,
+  toggleBookingAutoRemind,
+  deleteBooking,
 } from '../../api/admin';
 import { LoadingState } from '../../components/LoadingState';
 import './AdminSponsorshipListPage.css';
@@ -182,7 +184,7 @@ export function AdminSponsorshipListPage() {
   }
 
   // Manual override for the auto-check in AdminLayout.jsx — lets an admin
-  // send (or resend) the 7-days-before reminder on demand, e.g. to confirm
+  // send (or resend) the 14-days-before reminder on demand, e.g. to confirm
   // it went out, or to send it early.
   async function handleSendReminder(id) {
     setBusyId(id);
@@ -197,7 +199,37 @@ export function AdminSponsorshipListPage() {
     }
   }
 
-  const columnCount = 8;
+  async function handleToggleAutoRemind(id, checked) {
+    try {
+      await toggleBookingAutoRemind(id, checked);
+      load();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  // Only reachable from the "All" tab (see the Delete button below) —
+  // hard-deletes the record with no email to the sponsor, unlike
+  // decline/cancel. Two separate confirms (client explicitly asked for a
+  // "double confirm") since this is the one action on this page with no
+  // undo: the second repeats the sponsor's name and date so the admin is
+  // confirming the specific record, not just dismissing a generic prompt.
+  async function handleDelete(booking) {
+    if (!window.confirm('Permanently delete this booking? This cannot be undone.')) return;
+    if (!window.confirm(`Confirm again: permanently delete the booking for "${booking.name}" on ${formatDate(booking.date)}?`)) return;
+    setBusyId(booking.id);
+    setError(null);
+    try {
+      await deleteBooking(booking.id);
+      load();
+    } catch (err) {
+      setError(`Failed to delete booking #${booking.id}: ${err.message}`);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const columnCount = 9;
 
   return (
     <div className="admin-sponsorship">
@@ -233,6 +265,7 @@ export function AdminSponsorshipListPage() {
               <th>Objective</th>
               <th>Status</th>
               <th>Reminder</th>
+              <th>Auto-remind</th>
               <th />
             </tr>
           </thead>
@@ -256,6 +289,18 @@ export function AdminSponsorshipListPage() {
                   </td>
                   <td data-label="Reminder">
                     {b.status === 'booked' ? (b.reminder_sent_at ? formatDate(b.reminder_sent_at) : 'Not sent yet') : '—'}
+                  </td>
+                  <td data-label="Auto-remind">
+                    {b.status === 'booked' ? (
+                      <input
+                        type="checkbox"
+                        checked={b.auto_remind}
+                        onChange={(e) => handleToggleAutoRemind(b.id, e.target.checked)}
+                        aria-label="Automatically send this booking's reminder"
+                      />
+                    ) : (
+                      '—'
+                    )}
                   </td>
                   <td className="admin-sponsorship__actions">
                     {b.status === 'pending' ? (
@@ -311,8 +356,19 @@ export function AdminSponsorshipListPage() {
                         </button>
                       </>
                     ) : null}
-                    {b.status !== 'pending' && b.status !== 'booked' ? (
+                    {b.status !== 'pending' && b.status !== 'booked' && status !== '' ? (
                       <span className="admin-sponsorship__no-actions">—</span>
+                    ) : null}
+                    {status === '' ? (
+                      <button
+                        type="button"
+                        className="btn btn--danger btn--sm admin-sponsorship__action-btn"
+                        disabled={busyId === b.id}
+                        onClick={() => handleDelete(b)}
+                      >
+                        <Trash2 size={14} aria-hidden="true" />
+                        Delete
+                      </button>
                     ) : null}
                   </td>
                 </tr>

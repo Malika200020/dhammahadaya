@@ -17,6 +17,9 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const EDITABLE_FIELDS = ['date', 'name', 'email', 'phone', 'objective', 'mailing_address'];
 
 // GET /api/admin/sponsorship?status=pending — omit status for all bookings.
+// Ordered newest-submitted-first (client request, 2026-12) — created_at, not
+// the sponsorship date itself, so a booking made today for next month still
+// shows up above one made last week for next week.
 router.get('/', async (req, res, next) => {
   try {
     const { status } = req.query;
@@ -25,8 +28,8 @@ router.get('/', async (req, res, next) => {
     }
     const result = await pool.query(
       status
-        ? `SELECT * FROM sponsorship_booking WHERE status = $1 ORDER BY date ASC;`
-        : `SELECT * FROM sponsorship_booking ORDER BY date ASC;`,
+        ? `SELECT * FROM sponsorship_booking WHERE status = $1 ORDER BY created_at DESC;`
+        : `SELECT * FROM sponsorship_booking ORDER BY created_at DESC;`,
       status ? [status] : []
     );
     res.json({ bookings: result.rows });
@@ -152,12 +155,14 @@ router.post('/:id/cancel', async (req, res, next) => {
   }
 });
 
-// POST /api/admin/sponsorship/:id/send-reminder — a 7-days-before-the-date
+// POST /api/admin/sponsorship/:id/send-reminder — a 14-days-before-the-date
 // reminder for a booked (confirmed) booking. Called both automatically (by
 // the frontend, for bookings it finds due — see AdminLayout.jsx) and
 // manually via a button on the list page. Scoped to 'booked' for the same
 // reason confirm/decline/cancel are: a pending/declined/cancelled booking
-// has no confirmed date left to remind anyone about.
+// has no confirmed date left to remind anyone about. Manual sends work
+// regardless of the booking's own auto_remind flag — that flag only gates
+// the *automatic* check, it's not a block on the admin's own button.
 router.post('/:id/send-reminder', async (req, res, next) => {
   try {
     const result = await pool.query(`SELECT * FROM sponsorship_booking WHERE id = $1 AND status = 'booked';`, [req.params.id]);
@@ -185,6 +190,46 @@ router.post('/:id/send-reminder', async (req, res, next) => {
       [booking.id]
     );
     res.json({ booking: updated.rows[0], emailSent: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// PUT /api/admin/sponsorship/:id/auto-remind — toggle-only endpoint for the
+// list's auto-remind checkbox (client request, 2026-12: "an option to not
+// send for some bookings"), mirroring admin-greetings.js's /:id/auto-send.
+// Turning this off only silences the automatic 14-days-before check in
+// AdminLayout.jsx — the manual send-reminder button above still works
+// either way, since a super admin explicitly clicking "send" is a
+// deliberate action, not the thing this flag is meant to suppress.
+router.put('/:id/auto-remind', async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      `UPDATE sponsorship_booking SET auto_remind = $1 WHERE id = $2 RETURNING *;`,
+      [req.body?.autoRemind !== false, req.params.id]
+    );
+    if (!result.rows[0]) return res.status(404).json({ error: 'Not found' });
+    res.json({ booking: result.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// DELETE /api/admin/sponsorship/:id — permanently removes a booking record
+// (client request, 2026-12: "an option to remove any record" from the All
+// section). Deliberately distinct from decline/cancel: those are reversible
+// status changes that notify the sponsor; this is a hard delete for admin
+// cleanup (duplicates, test entries, mistakes) and sends no email, on the
+// assumption that a booking worth notifying the sponsor about should be
+// declined/cancelled instead of deleted. Allowed on any status, including
+// an active pending/booked row — the frontend only exposes the button on
+// the "All" tab and guards it with a confirmation prompt, since this has
+// no undo.
+router.delete('/:id', async (req, res, next) => {
+  try {
+    const result = await pool.query('DELETE FROM sponsorship_booking WHERE id = $1 RETURNING id;', [req.params.id]);
+    if (!result.rows[0]) return res.status(404).json({ error: 'Not found' });
+    res.status(204).end();
   } catch (err) {
     next(err);
   }
