@@ -26,6 +26,9 @@ function validatePayload(body) {
 }
 
 // GET /api/admin/videos?section=dhamma_sermon&seriesSlug=... or ?section=buddha_puja
+// Newest-added-first (client request, 2026-12) — "order" DESC, since order
+// is now auto-assigned on create as (highest existing + 1), so the most
+// recently added video always has the highest number.
 router.get('/', async (req, res, next) => {
   try {
     const { section, seriesSlug } = req.query;
@@ -37,8 +40,8 @@ router.get('/', async (req, res, next) => {
     }
     const result = await pool.query(
       section === 'dhamma_sermon'
-        ? `SELECT * FROM videos WHERE section = $1 AND series_slug = $2 ORDER BY "order" ASC, id ASC;`
-        : `SELECT * FROM videos WHERE section = $1 ORDER BY "order" ASC, id ASC;`,
+        ? `SELECT * FROM videos WHERE section = $1 AND series_slug = $2 ORDER BY "order" DESC, id DESC;`
+        : `SELECT * FROM videos WHERE section = $1 ORDER BY "order" DESC, id DESC;`,
       section === 'dhamma_sermon' ? [section, seriesSlug] : [section]
     );
     res.json({ videos: result.rows });
@@ -57,23 +60,36 @@ router.get('/:id', async (req, res, next) => {
   }
 });
 
+// "order" is always auto-assigned on create (client request, 2026-12: "make
+// this number automate rather than typing in") — one past the highest
+// existing order within the same scope (series for Dhamma Sermon, section
+// alone for Buddha Puja), computed in the same INSERT so two near-
+// simultaneous creates can't race onto the same number. Any client-
+// supplied order on create is ignored; editing an existing video (the PUT
+// route below) still accepts an explicit order, for deliberate
+// repositioning later.
 router.post('/', async (req, res, next) => {
   try {
     const validationError = validatePayload(req.body);
     if (validationError) return res.status(400).json({ error: validationError });
 
-    const { section, series_slug, title_si, title_en, youtube_id, order, year, speaker, video_type } = req.body;
+    const { section, series_slug, title_si, title_en, youtube_id, year, speaker, video_type } = req.body;
+    const scopedSeriesSlug = section === 'dhamma_sermon' ? series_slug : null;
     const result = await pool.query(
       `INSERT INTO videos (section, series_slug, title_si, title_en, youtube_id, "order", year, speaker, video_type)
-       VALUES ($1, $2, $3, $4, $5, COALESCE($6, 0), $7, $8, $9)
+       VALUES (
+         $1, $2, $3, $4, $5,
+         (SELECT COALESCE(MAX("order"), 0) + 1 FROM videos
+          WHERE section = $1 AND (series_slug = $2 OR ($2 IS NULL AND series_slug IS NULL))),
+         $6, $7, $8
+       )
        RETURNING *;`,
       [
         section,
-        section === 'dhamma_sermon' ? series_slug : null,
+        scopedSeriesSlug,
         title_si,
         title_en || null,
         extractYoutubeId(youtube_id),
-        order ?? null,
         year || null,
         section === 'dhamma_sermon' ? speaker || null : null,
         section === 'buddha_puja' ? video_type || null : null,

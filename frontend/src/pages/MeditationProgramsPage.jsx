@@ -10,6 +10,14 @@ import {
 } from '../content/meditationContent';
 import './MeditationProgramsPage.css';
 
+// Matches the numbered section headings embedded as their own lines in
+// meditationRulesParagraphsEn/Si ("1. Registration", "2. Attire (Sil
+// Clothes)", etc.) — detected by shape rather than hardcoding the four
+// strings, so this keeps working if the client ever adds/reorders a
+// numbered section. Deliberately doesn't match "Special Note:" (no leading
+// digit), which the client didn't ask to highlight.
+const NUMBERED_HEADING_RE = /^\d+\.\s/;
+
 const MAX_STAY_DAYS = 7;
 const EMPTY_FORM = {
   name: '',
@@ -91,10 +99,14 @@ export function MeditationProgramsPage() {
     <div className="meditation">
       <h1>{t('meditation.pageTitle')}</h1>
 
-      {/* [CONTENT — English/Sinhala, migrate verbatim] build-spec §13 */}
+      {/* [CONTENT — English/Sinhala, migrate verbatim] build-spec §13.
+          The numbered section lines get a highlight class for readability
+          (client request, 2026-12) — the text itself is untouched. */}
       <div className="meditation__rules card">
         {(language === 'en' ? meditationRulesParagraphsEn : meditationRulesParagraphsSi).map((line, i) => (
-          <p key={i}>{line}</p>
+          <p key={i} className={NUMBERED_HEADING_RE.test(line) ? 'meditation__rules-heading' : undefined}>
+            {line}
+          </p>
         ))}
       </div>
 

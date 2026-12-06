@@ -38,6 +38,10 @@
   margin-top: 0;
 }
 
+.contact-us__section--first p {
+  text-align: justify;
+}
+
 .contact-us__section address {
   font-style: normal;
 }

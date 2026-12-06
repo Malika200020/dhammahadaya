@@ -22,6 +22,23 @@
   margin: var(--space-2) 0;
 }
 
+/* Highlights the "1. Registration" / "2. Attire..." etc. section lines
+   (client request, 2026-12) so they read as section headings rather than
+   blending in with the body text around them. */
+.meditation__rules p.meditation__rules-heading {
+  margin: var(--space-5) 0 var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-primary-tint);
+  border-left: 4px solid var(--color-primary);
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.meditation__rules p.meditation__rules-heading:first-of-type {
+  margin-top: var(--space-4);
+}
+
 .meditation__form {
   display: flex;
   flex-direction: column;

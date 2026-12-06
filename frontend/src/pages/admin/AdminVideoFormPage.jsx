@@ -49,7 +49,10 @@ export function AdminVideoFormPage({ section }) {
       title_si: titleSi,
       title_en: titleEn || null,
       youtube_id: youtubeId,
-      order: Number(order) || 0,
+      // Omitted entirely on create — the backend auto-assigns the next
+      // number (client request, 2026-12). Still sent on edit, so the admin
+      // can deliberately reposition an existing video.
+      ...(isEdit ? { order: Number(order) || 0 } : {}),
       year: year ? Number(year) : null,
       speaker: section === 'dhamma_sermon' ? speaker || null : null,
       video_type: section === 'buddha_puja' ? videoType : null,
@@ -106,10 +109,12 @@ export function AdminVideoFormPage({ section }) {
             </select>
           </label>
         )}
-        <label>
-          Order
-          <input type="number" value={order} onChange={(e) => setOrder(e.target.value)} />
-        </label>
+        {isEdit ? (
+          <label>
+            Order
+            <input type="number" value={order} onChange={(e) => setOrder(e.target.value)} />
+          </label>
+        ) : null}
 
         {error ? <p className="admin-video-form__error">{error}</p> : null}
         <button type="submit" disabled={saving}>

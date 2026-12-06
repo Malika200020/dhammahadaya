@@ -44,7 +44,9 @@ export function AdminSpecialThanksFormPage() {
         .split('\n')
         .map((s) => s.trim())
         .filter(Boolean),
-      order: Number(order) || 0,
+      // Omitted on create — the backend auto-assigns the next number
+      // (client request, 2026-12), appended at the end of the list.
+      ...(isEdit ? { order: Number(order) || 0 } : {}),
     };
     try {
       if (isEdit) await updateSpecialThanks(id, payload);
@@ -79,10 +81,12 @@ export function AdminSpecialThanksFormPage() {
           Donors (one per line)
           <textarea value={donorsText} onChange={(e) => setDonorsText(e.target.value)} rows={6} />
         </label>
-        <label>
-          Order
-          <input type="number" value={order} onChange={(e) => setOrder(e.target.value)} />
-        </label>
+        {isEdit ? (
+          <label>
+            Order
+            <input type="number" value={order} onChange={(e) => setOrder(e.target.value)} />
+          </label>
+        ) : null}
 
         {error ? <p className="admin-special-thanks-form__error">{error}</p> : null}
         <button type="submit" disabled={saving}>

@@ -22,15 +22,19 @@ router.get('/:id', async (req, res, next) => {
   }
 });
 
+// "order" is always auto-assigned on create (client request, 2026-12) —
+// same reasoning as admin-video-series.js: this list's order is a curated
+// sequence, not recency, so a new section is appended at the end rather
+// than needing a typed-in number, and isn't shown newest-first.
 router.post('/', async (req, res, next) => {
   try {
-    const { section_en, section_si, purpose, donors, order } = req.body || {};
+    const { section_en, section_si, purpose, donors } = req.body || {};
     if (!section_si || !section_si.trim()) return res.status(400).json({ error: 'section_si is required' });
     const result = await pool.query(
       `INSERT INTO special_thanks (section_en, section_si, purpose, donors, "order")
-       VALUES ($1, $2, $3, $4, COALESCE($5, 0))
+       VALUES ($1, $2, $3, $4, (SELECT COALESCE(MAX("order"), 0) + 1 FROM special_thanks))
        RETURNING *;`,
-      [section_en || null, section_si.trim(), purpose || null, Array.isArray(donors) ? donors : [], order ?? null]
+      [section_en || null, section_si.trim(), purpose || null, Array.isArray(donors) ? donors : []]
     );
     res.status(201).json({ section: result.rows[0] });
   } catch (err) {

@@ -5,6 +5,7 @@
 
 .catalogue-static__intro-paragraph {
   margin: var(--space-3) 0;
+  text-align: center;
 }
 
 .catalogue-static__legend {

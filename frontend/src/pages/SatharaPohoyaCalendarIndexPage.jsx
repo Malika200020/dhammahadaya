@@ -1,41 +1,13 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { listPohoyaCalendarYears } from '../api/pohoyaCalendar';
-import { LoadingState } from '../components/LoadingState';
-import { useTranslation } from '../i18n/LanguageContext';
-import './SatharaPohoyaCalendarIndexPage.css';
+import { Navigate } from 'react-router-dom';
 
-// build-spec §16.2 — links to each year's calendar page. Genuinely
-// admin-extensible (new years get added over time), unlike the
-// dictionary/pdf-books/sermon-series slugs, which are a small fixed set
-// known at build time — hence a real :year route param on the year page,
-// rather than one literal route per known slug.
+// Used to list a card per published year; now redirects straight to the
+// current year's calendar (client request, 2026-12: "rather than having
+// multiple years just have the current year") — computed from today's
+// real date, not stored anywhere, so this keeps pointing at the right
+// year on its own as the calendar turns over each year, with no further
+// change needed. See PohoyaCalendarYearPage.jsx for the matching rule
+// that also blocks a direct link to any other year.
 export function SatharaPohoyaCalendarIndexPage() {
-  const { t } = useTranslation();
-  const [years, setYears] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    listPohoyaCalendarYears()
-      .then((d) => setYears(d.years))
-      .catch(setError)
-      .finally(() => setLoading(false));
-  }, []);
-
-  return (
-    <div className="pohoya-index">
-      <h1>{t('programs.satharaPohoyaCalendar')}</h1>
-      {error ? <p className="pohoya-index__error">{error.message}</p> : null}
-      {loading ? <LoadingState message={t('common.loadingColdStart')} /> : null}
-      <div className="pohoya-index__cards">
-        {years.map((y) => (
-          <Link key={y.year} to={`/sathara-pohoya-calendar-${y.year}/`} className="pohoya-index__card card card--interactive">
-            {y.year}
-          </Link>
-        ))}
-      </div>
-      {!loading && years.length === 0 ? <p className="pohoya-index__empty">{t('pohoya.noCalendarsYet')}</p> : null}
-    </div>
-  );
+  const currentYear = new Date().getFullYear();
+  return <Navigate to={`/sathara-pohoya-calendar-${currentYear}/`} replace />;
 }

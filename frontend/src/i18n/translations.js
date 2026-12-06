@@ -216,7 +216,10 @@ export const translations = {
   'footer.mobile': { en: 'Mobile: +94 70 216 4642', si: 'ජංගම දුරකථනය: +94 70 216 4642' },
   'footer.landPhone': { en: 'Land Phone: +94 45 313 4808', si: 'ස්ථාවර දුරකථනය: +94 45 313 4808' },
   'footer.alsoKnownAs': { en: 'Also known as', si: 'මෙසේද හැඳින්වේ' },
-  'footer.copyright': { en: '© 2017 – 2026 – DHAMMAHADAYA SENASANAYA', si: '© 2017 – 2026 – ධම්මහදය සේනාසනය' },
+  // {endYear} filled in at render time with the current year (client
+  // request, 2026-12: "this has to change with the year changing") — see
+  // Footer.jsx. 2017 is the monastery's founding year, a fixed constant.
+  'footer.copyright': { en: '© 2017 – {endYear} – DHAMMAHADAYA SENASANAYA', si: '© 2017 – {endYear} – ධම්මහදය සේනාසනය' },
   'footer.reportErrors': { en: 'Report any conversion errors to', si: 'පරිවර්තන දෝෂ වාර්තා කරන්න' },
 
   // --- About page ---

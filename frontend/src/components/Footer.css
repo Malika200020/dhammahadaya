@@ -77,6 +77,11 @@
   line-height: var(--line-height-base);
 }
 
+.site-footer__reg-no {
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.82);
+}
+
 .site-footer__bottom a {
   color: rgba(255, 255, 255, 0.82);
 }

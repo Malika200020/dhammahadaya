@@ -13,8 +13,12 @@
 // later replaced wholesale too (client doc, 2026-10) — a longer, 6-paragraph
 // version rather than a literal translation of the English, matching the
 // same independent-narrative pattern aboutSi already uses relative to
-// aboutEn. sponsorshipNoteSi.instructions/instructionsHeading are unchanged
-// (the client's doc repeated them verbatim).
+// aboutEn. sponsorshipNoteSi.instructions/instructionsHeading were
+// otherwise unchanged (the client's doc repeated them verbatim) until
+// 2026-12, when the client pointed out the Sinhala list was missing the
+// "contact information is required" point that sponsorshipNoteEn.instructions
+// already has at the same position (point 2) — added as its own line here,
+// not a retranslation of the English, per the client's own exact wording.
 
 export const sponsorshipHeader = "Sponsorships දායකත්ව";
 
@@ -49,6 +53,7 @@ export const sponsorshipNoteSi = {
   instructionsHeading: "ඔබගේ දින වෙන් කරවා ගැනීමට උපදෙස්.",
   instructions: [
   "කරුණාකර පහත දින දර්ශනයෙන් ඔබට අවශ්‍ය දිනය තෝරන්න.",
+  "ඔබේ සම්බන්ධතා තොරතුරු අවශ්‍ය වේ.",
   "කරුණාකර පරමාර්ථය (අරමුණ) සහ තැපැල් ලිපිනය ලබා දෙන්න.",
   "කරුණාකර ඔබගේ තේරීම නැවත පරික්ෂා කර “Send” කරන්න.",
   "ඔබට කිසියම් ප්‍රශ්නයක්, ගැටලුවක් හෝ සහයක් අවශ්‍ය නම්, කරුණාකර ධම්මහදය සේනාසනය සම්බන්ධ කර ගන්න."

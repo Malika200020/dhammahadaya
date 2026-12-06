@@ -40,7 +40,10 @@ export function AdminVideoSeriesFormPage() {
       if (isEdit) {
         await updateVideoSeries(existingSlug, { name_si: nameSi, name_en: nameEn || null, order: Number(order) || 0 });
       } else {
-        await createVideoSeries({ slug, name_si: nameSi, name_en: nameEn || null, order: Number(order) || 0 });
+        // order omitted — the backend auto-assigns the next number
+        // (client request, 2026-12), appended at the end of the
+        // admin-curated list.
+        await createVideoSeries({ slug, name_si: nameSi, name_en: nameEn || null });
       }
       navigate('/admin/video-series');
     } catch (err) {
@@ -74,10 +77,12 @@ export function AdminVideoSeriesFormPage() {
           Name (English, optional)
           <input value={nameEn} onChange={(e) => setNameEn(e.target.value)} />
         </label>
-        <label>
-          Order
-          <input type="number" value={order} onChange={(e) => setOrder(e.target.value)} />
-        </label>
+        {isEdit ? (
+          <label>
+            Order
+            <input type="number" value={order} onChange={(e) => setOrder(e.target.value)} />
+          </label>
+        ) : null}
 
         {error ? <p className="admin-video-series-form__error">{error}</p> : null}
         <button type="submit" disabled={saving}>

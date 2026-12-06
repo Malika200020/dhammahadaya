@@ -69,7 +69,9 @@ export function AdminEntryFormPage() {
       body,
       cover_image: coverImage,
       published_at: publishedAt ? new Date(publishedAt).toISOString() : null,
-      order: Number(order) || 0,
+      // Omitted on create — the backend auto-assigns the next number
+      // within this type (client request, 2026-12).
+      ...(isEdit ? { order: Number(order) || 0 } : {}),
     };
     try {
       if (isEdit) await updateEntry(id, payload);
@@ -116,10 +118,12 @@ export function AdminEntryFormPage() {
           Published date
           <input type="date" value={publishedAt} onChange={(e) => setPublishedAt(e.target.value)} />
         </label>
-        <label>
-          Order
-          <input type="number" value={order} onChange={(e) => setOrder(e.target.value)} />
-        </label>
+        {isEdit ? (
+          <label>
+            Order
+            <input type="number" value={order} onChange={(e) => setOrder(e.target.value)} />
+          </label>
+        ) : null}
 
         {error ? <p className="admin-entry-form__error">{error}</p> : null}
         <button type="submit" disabled={saving || uploading}>

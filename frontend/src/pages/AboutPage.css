@@ -14,13 +14,9 @@
   margin: var(--space-4) 0 var(--space-6);
 }
 
-.about__reg-no {
-  font-weight: 700;
-  color: var(--color-ink);
-}
-
 .about__text p {
   margin: var(--space-3) 0;
+  text-align: justify;
 }
 
 .about__guidelines {

@@ -36,9 +36,14 @@ router.get('/:id', async (req, res, next) => {
   }
 });
 
+// "order" is always auto-assigned on create (client request, 2026-12),
+// scoped per type — note it doesn't actually drive this list's display
+// order today (that's published_at DESC, id DESC below), so this just
+// keeps the field consistent with the other three Order fields rather
+// than changing what visitors see.
 router.post('/', async (req, res, next) => {
   try {
-    const { type, title_si, title_en, excerpt, body, cover_image, published_at, order } = req.body || {};
+    const { type, title_si, title_en, excerpt, body, cover_image, published_at } = req.body || {};
     if (!VALID_TYPES.has(type)) {
       return res.status(400).json({ error: `type must be one of: ${[...VALID_TYPES].join(', ')}` });
     }
@@ -47,9 +52,9 @@ router.post('/', async (req, res, next) => {
     }
     const result = await pool.query(
       `INSERT INTO entries (type, title_si, title_en, excerpt, body, cover_image, published_at, "order")
-       VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, now()), COALESCE($8, 0))
+       VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, now()), (SELECT COALESCE(MAX("order"), 0) + 1 FROM entries WHERE type = $1))
        RETURNING *;`,
-      [type, title_si, title_en || null, excerpt, body, cover_image || null, published_at || null, order ?? null]
+      [type, title_si, title_en || null, excerpt, body, cover_image || null, published_at || null]
     );
     res.status(201).json({ entry: result.rows[0] });
   } catch (err) {

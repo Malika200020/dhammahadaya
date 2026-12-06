@@ -6,6 +6,11 @@ const router = express.Router();
 const DEFAULT_PAGE_SIZE = 12;
 const MAX_PAGE_SIZE = 60;
 
+// Both video listings below sort "order" DESC (client request, 2026-12,
+// changed from ASC) so page 1 shows the newest-added videos first — see
+// admin-videos.js for why "order" DESC means "newest first" (it's
+// auto-assigned on create as one past the current highest).
+
 function pagingParams(req) {
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
   const pageSize = Math.min(
@@ -43,7 +48,7 @@ router.get('/dhamma-sermon/:seriesSlug', async (req, res, next) => {
       pool.query(
         `SELECT id, title_si, title_en, youtube_id, year, speaker
          FROM videos WHERE section = 'dhamma_sermon' AND series_slug = $1
-         ORDER BY "order" ASC, id ASC LIMIT $2 OFFSET $3;`,
+         ORDER BY "order" DESC, id DESC LIMIT $2 OFFSET $3;`,
         [series.slug, pageSize, offset]
       ),
     ]);
@@ -71,7 +76,7 @@ router.get('/buddha-puja', async (req, res, next) => {
       pool.query(
         `SELECT id, title_si, title_en, youtube_id, year, video_type
          FROM videos WHERE section = 'buddha_puja'
-         ORDER BY "order" ASC, id ASC LIMIT $1 OFFSET $2;`,
+         ORDER BY "order" DESC, id DESC LIMIT $1 OFFSET $2;`,
         [pageSize, offset]
       ),
     ]);

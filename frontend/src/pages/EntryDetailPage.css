@@ -1,5 +1,9 @@
 .entry-detail {
-  max-width: var(--content-max-width);
+  /* Wider than the usual --content-max-width reading column (client
+     request, 2026-12: "widen the cards" / "the content inside the card
+     can be spread a bit") — same modest bump used on the
+     Asu Maha Srawakayan page for the same request. */
+  max-width: 860px;
   margin: 0 auto;
   padding: var(--space-6) var(--space-4) var(--space-8);
 }
@@ -52,7 +56,11 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
-  padding: var(--space-6);
+  /* Extra horizontal padding (client request, 2026-12: "the content
+     inside the card can be spread a bit") — more breathing room on the
+     sides than the plain --space-6 used everywhere, without also making
+     the card taller. */
+  padding: var(--space-6) var(--space-7);
   margin-top: var(--space-5);
   /* Matches the base body-copy size used elsewhere on the site (About,
      Sponsorship note) — was a step larger than the rest of the site's

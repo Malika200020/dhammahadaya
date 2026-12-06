@@ -34,8 +34,11 @@ export function ContactUsPage() {
         {t('contactUs.viewOnGoogleMaps')}
       </a>
 
-      {/* [CONTENT — English/Sinhala, migrate verbatim] build-spec §18 */}
-      <section className="contact-us__section card">
+      {/* [CONTENT — English/Sinhala, migrate verbatim] build-spec §18.
+          contact-us__section--first justifies just this card's paragraph
+          (client request, 2026-12) — the other sections below share the
+          plain contact-us__section class and are unaffected. */}
+      <section className="contact-us__section contact-us__section--first card">
         <h2>{t('contactUs.location')}</h2>
         <p>{contactLocation[language]}</p>
         <ul>

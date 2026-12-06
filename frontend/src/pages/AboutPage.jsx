@@ -29,12 +29,13 @@ export function AboutPage() {
     <div className="about">
       <h1>{t('about.pageTitle')}</h1>
 
-      {/* [CONTENT — English/Sinhala, migrate verbatim] build-spec §14 */}
+      {/* [CONTENT — English/Sinhala, migrate verbatim] build-spec §14.
+          registrationNo moved to the global footer (client request,
+          2026-12) — see Footer.jsx. */}
       <div className="about__text card">
         {content.paragraphs.map((paragraph, i) => (
           <p key={i}>{paragraph}</p>
         ))}
-        <p className="about__reg-no">{content.registrationNo}</p>
       </div>
 
       {/* Sinhala added 2026-10 — English-only until then (added 2026-09,

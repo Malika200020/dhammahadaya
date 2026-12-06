@@ -32,6 +32,10 @@ export function RichTextEditor({ value, onChange }) {
           [{ header: [2, 3, false] }],
           ['bold', 'italic', 'underline'],
           [{ list: 'ordered' }, { list: 'bullet' }],
+          // Alignment dropdown, including Justify (client request, 2026-12)
+          // — Quill's built-in 'align' format already covers left/center/
+          // right/justify, so this is just exposing it in the toolbar.
+          [{ align: [] }],
           ['link'],
           ['clean'],
         ],

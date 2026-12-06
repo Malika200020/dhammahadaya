@@ -1,5 +1,8 @@
 .asu-maha {
-  max-width: var(--content-max-width);
+  /* Wider than the usual --content-max-width reading column (client
+     request, 2026-12: "widen the cards a bit") — a modest bump, not the
+     full --container-max-width grid width, since this is still body text. */
+  max-width: 860px;
   margin: 0 auto;
   padding: var(--space-6) var(--space-4) var(--space-8);
 }
@@ -16,6 +19,16 @@
   margin: var(--space-5) auto;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border);
+}
+
+.asu-maha__intro {
+  padding: var(--space-5) var(--space-6);
+  margin-bottom: var(--space-5);
+  text-align: center;
+}
+
+.asu-maha__intro p {
+  margin: var(--space-3) 0;
 }
 
 .asu-maha__body {
