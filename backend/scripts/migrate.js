@@ -493,7 +493,247 @@ async function main() {
       ON greeting_recipient (month, day);
   `);
 
-  console.log('Schema is up to date: admin_users, entries, session, video_series, videos, gallery_images, sponsorship_booking, meditation_application, katina_year, pohoya_calendar, special_thanks, static_document, inquiry_message, newsletter_subscriber, pdf_books, tripitaka_catalogue, youtube_live_setting, greeting_recipient.');
+  // Senasanaya registry (client request, 2026-12) — a separate system at
+  // /senasanaya/* for the Rohana-side forest-dwelling Sangha council to
+  // track its affiliated branch monasteries and their monks. Deliberately
+  // its own tables, not admin_users: this is a different user base
+  // (monasteries, not site content editors) with its own 3-tier roles
+  // (root super admin / super admin / monastery), and conflating the two
+  // would make it easy to accidentally leak one system's accounts into the
+  // other's login or management UI. Modeled on a client-supplied
+  // prototype (docs/රෝහණ පාර්ශවයේ වනවාස සංඝසභාව.html) that stored
+  // everything in the browser's localStorage — this replaces that with
+  // real shared Postgres storage so every monastery/admin sees the same
+  // data regardless of device.
+  //
+  // Phase 1: accounts (admins + monasteries) and a monastery's own info
+  // record. Phase 2 (below): the advisor-monk roster. Resident monk
+  // rosters, the super-admin aggregate reports, and the
+  // deletion-request/announcement workflow are later phases, deliberately
+  // not in this migration yet.
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS senasanaya_admins (
+      id SERIAL PRIMARY KEY,
+      username TEXT UNIQUE NOT NULL,
+      password_hash TEXT NOT NULL,
+      role TEXT NOT NULL CHECK (role IN ('root_super_admin', 'super_admin')),
+      must_change_password BOOLEAN NOT NULL DEFAULT true,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+  `);
+  // Field list taken verbatim from the prototype's senasanaForm (its own
+  // numbered fields 1-18, plus the "physical resources" land/legal
+  // subsection) — current_advisor is deliberately NOT a column here: the
+  // prototype shows it as a readonly field computed from the advisor-monks
+  // roster (Phase 2's senasanaya_advisor_monks), not something a monastery
+  // types in itself. route_notes/important_info/hq_route/deed_types are
+  // the prototype's free-form "add a numbered line" repeatable lists —
+  // plain TEXT[] (same choice as special_thanks.donors) rather than a
+  // child table, since they're just an ordered list of plain strings with
+  // no other fields of their own.
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS senasanaya_monasteries (
+      id SERIAL PRIMARY KEY,
+      name TEXT UNIQUE NOT NULL,
+      password_hash TEXT NOT NULL,
+      must_change_password BOOLEAN NOT NULL DEFAULT true,
+      province TEXT,
+      district TEXT,
+      divisional_sec TEXT,
+      gn_division TEXT,
+      shasanarakshaka TEXT,
+      start_date DATE,
+      dayaka_families INTEGER,
+      buddhist_affairs_reg TEXT,
+      dayaka_sabha_reg TEXT,
+      has_daham_pasala BOOLEAN,
+      daham_pasala_name TEXT,
+      daham_pasala_reg TEXT,
+      founder_monk TEXT,
+      current_kruthyadhikari TEXT,
+      route_notes TEXT[] NOT NULL DEFAULT '{}',
+      important_info TEXT[] NOT NULL DEFAULT '{}',
+      hq_route TEXT[] NOT NULL DEFAULT '{}',
+      land_extent TEXT,
+      deed_types TEXT[] NOT NULL DEFAULT '{}',
+      legal_docs BOOLEAN,
+      ownership_letters BOOLEAN,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+  `);
+
+  // Phase 2: a monastery's advisor-monk ("අනුශාසක") roster, taken from the
+  // prototype's anushasakaForm (fields 1-23). A monastery can have many
+  // rows over time; there is no is_current flag — the row with the latest
+  // created_at per monastery IS the current advisor, all earlier ones are
+  // history, exactly matching the prototype's unshift-onto-a-list model
+  // (a new row becomes current; editing an existing row never changes its
+  // created_at, so it keeps its place in that history). special_titles is
+  // a repeatable {title, year} pair list, so it needs JSONB rather than
+  // the plain TEXT[] used for the other repeatable lists here.
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS senasanaya_advisor_monks (
+      id SERIAL PRIMARY KEY,
+      monastery_id INTEGER NOT NULL REFERENCES senasanaya_monasteries(id) ON DELETE CASCADE,
+      address TEXT,
+      advisor_name TEXT NOT NULL,
+      nic TEXT,
+      bhikku_id TEXT,
+      landline TEXT,
+      mobile TEXT,
+      whatsapp TEXT,
+      postal_address TEXT,
+      email TEXT,
+      advisor_year DATE,
+      nikaya TEXT,
+      ordination_date DATE,
+      ordination_place TEXT,
+      samanera_cert_no TEXT,
+      upasampada_date DATE,
+      upasampada_place TEXT,
+      upasampada_cert_no TEXT,
+      edu_qual TEXT[] NOT NULL DEFAULT '{}',
+      has_special_title BOOLEAN,
+      special_titles JSONB NOT NULL DEFAULT '[]',
+      is_employed BOOLEAN,
+      workplace TEXT,
+      designation TEXT,
+      services TEXT[] NOT NULL DEFAULT '{}',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+  `);
+  await client.query(`
+    CREATE INDEX IF NOT EXISTS idx_senasanaya_advisor_monks_monastery
+      ON senasanaya_advisor_monks (monastery_id, created_at DESC);
+  `);
+
+  // Phase 3: a monastery's resident-monk roster, taken from the
+  // prototype's residentForm (fields 1-29). Unlike advisor_monks, there
+  // is no current/history relationship here — every row is an
+  // independent, permanent monk record that coexists with all the
+  // others; the prototype's "current status" (වැඩ සිටින / departed /
+  // disrobed / passed away / misconduct) is purely derived from
+  // is_disrobed/is_passed_away/has_misconduct/dep_type and is NOT its own
+  // column, matching the prototype's getResidentStatusInfo(), which
+  // computes it on read rather than storing it. prev_residences is a
+  // repeatable group of several fields per entry, so it needs JSONB
+  // (like advisor_monks.special_titles); every other repeatable field
+  // here is a plain list of strings, so TEXT[].
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS senasanaya_resident_monks (
+      id SERIAL PRIMARY KEY,
+      monastery_id INTEGER NOT NULL REFERENCES senasanaya_monasteries(id) ON DELETE CASCADE,
+      full_name TEXT NOT NULL,
+      samanera_name TEXT,
+      lay_name TEXT,
+      birth_place TEXT,
+      dob DATE,
+      nic TEXT,
+      bhikku_id TEXT,
+      father_name TEXT,
+      mother_name TEXT,
+      ordination_date DATE,
+      ordination_place TEXT,
+      is_ordination_affiliated BOOLEAN NOT NULL DEFAULT true,
+      ordination_teacher TEXT,
+      samanera_cert_no TEXT,
+      upasampada_date DATE,
+      upasampada_place TEXT,
+      karmacharya_monks TEXT[] NOT NULL DEFAULT '{}',
+      upadhyaya_monk TEXT,
+      upasampada_cert_no TEXT,
+      arrival_year DATE,
+      phone TEXT,
+      prev_residences JSONB NOT NULL DEFAULT '[]',
+      education TEXT[] NOT NULL DEFAULT '{}',
+      dep_type TEXT NOT NULL DEFAULT 'නැත' CHECK (dep_type IN ('නැත', 'තාවකාලිකව', 'ස්ථිර')),
+      dep_date DATE,
+      dep_monastery TEXT,
+      dep_permission BOOLEAN,
+      dep_approved_by TEXT,
+      dep_cert BOOLEAN,
+      dep_no_cert_reason TEXT,
+      dep_reason TEXT[] NOT NULL DEFAULT '{}',
+      dep_extra TEXT[] NOT NULL DEFAULT '{}',
+      has_returned BOOLEAN NOT NULL DEFAULT false,
+      return_date DATE,
+      return_prev_monastery TEXT,
+      return_approved_by TEXT,
+      is_disrobed BOOLEAN NOT NULL DEFAULT false,
+      dis_date DATE,
+      dis_cert_info TEXT,
+      dis_sangha_cert BOOLEAN,
+      dis_no_cert_reason TEXT,
+      dis_reason TEXT[] NOT NULL DEFAULT '{}',
+      dis_extra TEXT[] NOT NULL DEFAULT '{}',
+      is_passed_away BOOLEAN NOT NULL DEFAULT false,
+      pass_date DATE,
+      pass_current_monastery TEXT,
+      pass_prev_monastery TEXT,
+      pass_reason TEXT[] NOT NULL DEFAULT '{}',
+      pass_death_cert TEXT[] NOT NULL DEFAULT '{}',
+      pass_extra TEXT[] NOT NULL DEFAULT '{}',
+      has_misconduct BOOLEAN NOT NULL DEFAULT false,
+      misconduct_details TEXT[] NOT NULL DEFAULT '{}',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+  `);
+  await client.query(`
+    CREATE INDEX IF NOT EXISTS idx_senasanaya_resident_monks_monastery
+      ON senasanaya_resident_monks (monastery_id, created_at DESC);
+  `);
+
+  // Phase 5a: council-wide announcements. Public read (shown on the
+  // senasanaya login page before anyone signs in, and again on a
+  // monastery's dashboard after), write/edit/delete by any admin — the
+  // prototype doesn't gate this to root the way it gates admin
+  // management. created_by is a plain username snapshot, not a FK: an
+  // announcement should keep saying who posted it even if that admin
+  // account is later deleted.
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS senasanaya_announcements (
+      id SERIAL PRIMARY KEY,
+      title TEXT NOT NULL,
+      message TEXT NOT NULL,
+      is_urgent BOOLEAN NOT NULL DEFAULT false,
+      created_by TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+  `);
+
+  // Phase 5b: deletion requests. A monastery's self-delete window on an
+  // advisor/resident row (SELF_DELETE_WINDOW_MS in senasanaya-monastery.js)
+  // or on its own info (same window, measured from senasanaya_monasteries
+  // .updated_at) has a 403 past 24h; this table is where that 403 turns
+  // into a request a super admin reviews instead. target_id is NULL for
+  // target_type = 'monastery_info' (there's no separate row for a
+  // monastery's own info — it's just columns on senasanaya_monasteries
+  // itself), set for 'advisor'/'resident'. The partial-looking unique
+  // index (via COALESCE) stops a monastery from queuing two pending
+  // requests for the exact same target, matching the prototype's
+  // hasPendingDeleteRequest() check — enforced here at the DB level
+  // instead of only in application code.
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS senasanaya_delete_requests (
+      id SERIAL PRIMARY KEY,
+      monastery_id INTEGER NOT NULL REFERENCES senasanaya_monasteries(id) ON DELETE CASCADE,
+      target_type TEXT NOT NULL CHECK (target_type IN ('monastery_info', 'advisor', 'resident')),
+      target_id INTEGER,
+      target_label TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      requested_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+  `);
+  await client.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_senasanaya_delete_requests_unique_pending
+      ON senasanaya_delete_requests (monastery_id, target_type, COALESCE(target_id, -1));
+  `);
+
+  console.log('Schema is up to date: admin_users, entries, session, video_series, videos, gallery_images, sponsorship_booking, meditation_application, katina_year, pohoya_calendar, special_thanks, static_document, inquiry_message, newsletter_subscriber, pdf_books, tripitaka_catalogue, youtube_live_setting, greeting_recipient, senasanaya_admins, senasanaya_monasteries, senasanaya_advisor_monks, senasanaya_resident_monks, senasanaya_announcements, senasanaya_delete_requests.');
   await client.end();
 }
 

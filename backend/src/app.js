@@ -4,6 +4,9 @@ const sessionMiddleware = require('./session');
 const { requireAdminAuth } = require('./middleware/requireAdminAuth');
 const { requireSuperAdmin } = require('./middleware/requireSuperAdmin');
 const { blockUntilPasswordChanged } = require('./middleware/blockUntilPasswordChanged');
+const { requireSenasanayaMonastery } = require('./middleware/requireSenasanayaMonastery');
+const { requireSenasanayaAdmin } = require('./middleware/requireSenasanayaAdmin');
+const { blockUntilSenasanayaPasswordChanged } = require('./middleware/blockUntilSenasanayaPasswordChanged');
 
 const dictionariesRouter = require('./routes/dictionaries');
 const tripitakaCatalogueRouter = require('./routes/tripitaka-catalogue');
@@ -40,6 +43,9 @@ const youtubeLiveRouter = require('./routes/youtube-live');
 const adminYoutubeLiveRouter = require('./routes/admin-youtube-live');
 const adminAdminUsersRouter = require('./routes/admin-admin-users');
 const adminGreetingsRouter = require('./routes/admin-greetings');
+const senasanayaAuthRouter = require('./routes/senasanaya-auth');
+const senasanayaAdminRouter = require('./routes/senasanaya-admin');
+const senasanayaMonasteryRouter = require('./routes/senasanaya-monastery');
 
 const app = express();
 // Render (and its own edge/CDN layer) terminates TLS and forwards to this
@@ -107,6 +113,13 @@ app.use('/api/admin/newsletter-subscribers', requireAdminAuth, blockUntilPasswor
 app.use('/api/admin/whatsapp', requireAdminAuth, blockUntilPasswordChanged, requireSuperAdmin, adminWhatsappRouter);
 app.use('/api/admin/admin-users', requireAdminAuth, blockUntilPasswordChanged, requireSuperAdmin, adminAdminUsersRouter);
 app.use('/api/admin/greetings', requireAdminAuth, blockUntilPasswordChanged, requireSuperAdmin, adminGreetingsRouter);
+
+// Senasanaya registry (client request, 2026-12, Phase 1) — entirely
+// separate from the admin_users-based auth above; see migrate.js's
+// senasanaya_admins/senasanaya_monasteries comment for why.
+app.use('/api/senasanaya/auth', senasanayaAuthRouter);
+app.use('/api/senasanaya/admin', requireSenasanayaAdmin, blockUntilSenasanayaPasswordChanged, senasanayaAdminRouter);
+app.use('/api/senasanaya/monastery', requireSenasanayaMonastery, blockUntilSenasanayaPasswordChanged, senasanayaMonasteryRouter);
 
 app.use((err, req, res, next) => {
   console.error(err);

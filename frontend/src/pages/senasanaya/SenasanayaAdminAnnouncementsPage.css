@@ -1,0 +1,178 @@
+.senasanaya-admin-announcements {
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4) var(--space-8);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.senasanaya-admin-announcements__form-card,
+.senasanaya-admin-announcements__list-card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-5);
+  background: var(--color-surface);
+}
+
+.senasanaya-admin-announcements__form-card h2 {
+  margin: 0;
+}
+
+.senasanaya-admin-announcements__hint {
+  color: var(--color-ink-muted);
+  font-size: var(--font-size-sm);
+  margin: var(--space-1) 0 var(--space-4);
+}
+
+.senasanaya-admin-announcements__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.senasanaya-admin-announcements__form label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-weight: 600;
+}
+
+.senasanaya-admin-announcements__checkbox {
+  flex-direction: row !important;
+  align-items: center;
+  gap: var(--space-2) !important;
+}
+
+.senasanaya-admin-announcements__form input,
+.senasanaya-admin-announcements__form textarea {
+  font-family: inherit;
+  font-size: var(--font-size-base);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.senasanaya-admin-announcements__checkbox input {
+  width: auto;
+}
+
+.senasanaya-admin-announcements__form-actions {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.senasanaya-admin-announcements__form-actions button[type='submit'] {
+  background: var(--color-primary);
+  border: none;
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-5);
+  font-weight: 700;
+  color: var(--color-text-accent);
+  cursor: pointer;
+}
+
+.senasanaya-admin-announcements__cancel-btn {
+  background: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-5);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.senasanaya-admin-announcements__list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.senasanaya-admin-announcements__list-header h3 {
+  margin: 0;
+}
+
+.senasanaya-admin-announcements__list-header span {
+  color: var(--color-ink-muted);
+  font-size: var(--font-size-sm);
+}
+
+.senasanaya-admin-announcements__empty {
+  color: var(--color-ink-muted);
+}
+
+.senasanaya-admin-announcements__row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.senasanaya-admin-announcements__row:last-child {
+  border-bottom: none;
+}
+
+.senasanaya-admin-announcements__row--urgent {
+  background: #fef2f2;
+  margin: 0 calc(var(--space-5) * -1);
+  padding: var(--space-4) var(--space-5);
+}
+
+.senasanaya-admin-announcements__row h4 {
+  margin: var(--space-1) 0 0;
+}
+
+.senasanaya-admin-announcements__row p {
+  white-space: pre-line;
+  margin: var(--space-1) 0 0;
+}
+
+.senasanaya-admin-announcements__row-meta {
+  font-size: var(--font-size-xs);
+  color: var(--color-ink-muted);
+  margin-top: var(--space-2);
+}
+
+.senasanaya-admin-announcements__tag {
+  display: inline-block;
+  background: var(--color-primary-tint);
+  color: var(--color-primary-dark);
+  border-radius: var(--radius-md);
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+}
+
+.senasanaya-admin-announcements__tag--urgent {
+  background: #dc2626;
+  color: white;
+}
+
+.senasanaya-admin-announcements__row-actions {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  flex-shrink: 0;
+}
+
+.senasanaya-admin-announcements__row-actions button {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-1) var(--space-3);
+  font-weight: 600;
+  font-size: var(--font-size-sm);
+  background: var(--color-background);
+  cursor: pointer;
+}
+
+.senasanaya-admin-announcements__delete-btn {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+.senasanaya-admin-announcements__error {
+  color: var(--color-danger);
+}

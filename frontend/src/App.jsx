@@ -31,6 +31,17 @@ import { SpecialThanksPage } from './pages/SpecialThanksPage';
 import { StaticDocumentPage } from './pages/StaticDocumentPage';
 import { AdminLoginPage } from './pages/admin/AdminLoginPage';
 import { AdminForgotPasswordPage } from './pages/admin/AdminForgotPasswordPage';
+import { SenasanayaLoginPage } from './pages/senasanaya/SenasanayaLoginPage';
+import { SenasanayaChangePasswordPage } from './pages/senasanaya/SenasanayaChangePasswordPage';
+import { SenasanayaMonasteryInfoPage } from './pages/senasanaya/SenasanayaMonasteryInfoPage';
+import { SenasanayaAdvisorsPage } from './pages/senasanaya/SenasanayaAdvisorsPage';
+import { SenasanayaResidentsPage } from './pages/senasanaya/SenasanayaResidentsPage';
+import { SenasanayaAdminDashboardPage } from './pages/senasanaya/SenasanayaAdminDashboardPage';
+import { SenasanayaAdminReportsPage } from './pages/senasanaya/SenasanayaAdminReportsPage';
+import { SenasanayaAdminRequestsPage } from './pages/senasanaya/SenasanayaAdminRequestsPage';
+import { SenasanayaAdminAnnouncementsPage } from './pages/senasanaya/SenasanayaAdminAnnouncementsPage';
+import { SenasanayaSessionProvider } from './components/senasanaya/SenasanayaSessionProvider';
+import { RequireSenasanayaAuth } from './components/senasanaya/RequireSenasanayaAuth';
 import { AdminEntriesListPage } from './pages/admin/AdminEntriesListPage';
 import { AdminEntryFormPage } from './pages/admin/AdminEntryFormPage';
 import { AdminPdfBooksListPage } from './pages/admin/AdminPdfBooksListPage';
@@ -258,6 +269,35 @@ export function App() {
               <Route path="/admin/admin-users" element={<AdminAdminUsersPage />} />
               <Route path="/admin/change-my-password" element={<AdminChangeOwnPasswordPage />} />
             </Route>
+          </Route>
+        </Route>
+
+        {/* Senasanaya registry (client request, 2026-12, Phase 1) — a
+            deliberately separate login/session from the admin tree above
+            (see components/senasanaya/SenasanayaSessionProvider.jsx and
+            backend/src/app.js's senasanaya routes). change-password is
+            reachable by either session type (monastery or admin), so it
+            sits inside the provider but outside either type-specific
+            RequireSenasanayaAuth guard. */}
+        <Route path="/senasanaya/login" element={<SenasanayaLoginPage />} />
+        <Route
+          element={
+            <SenasanayaSessionProvider>
+              <Outlet />
+            </SenasanayaSessionProvider>
+          }
+        >
+          <Route path="/senasanaya/change-password" element={<SenasanayaChangePasswordPage />} />
+          <Route element={<RequireSenasanayaAuth type="monastery" />}>
+            <Route path="/senasanaya/dashboard" element={<SenasanayaMonasteryInfoPage />} />
+            <Route path="/senasanaya/advisors" element={<SenasanayaAdvisorsPage />} />
+            <Route path="/senasanaya/residents" element={<SenasanayaResidentsPage />} />
+          </Route>
+          <Route element={<RequireSenasanayaAuth type="admin" />}>
+            <Route path="/senasanaya/admin" element={<SenasanayaAdminDashboardPage />} />
+            <Route path="/senasanaya/admin/reports" element={<SenasanayaAdminReportsPage />} />
+            <Route path="/senasanaya/admin/requests" element={<SenasanayaAdminRequestsPage />} />
+            <Route path="/senasanaya/admin/announcements" element={<SenasanayaAdminAnnouncementsPage />} />
           </Route>
         </Route>
 

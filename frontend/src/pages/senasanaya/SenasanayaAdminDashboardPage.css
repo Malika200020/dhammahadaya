@@ -1,0 +1,68 @@
+.senasanaya-admin-dashboard {
+  max-width: var(--container-max-width);
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4) var(--space-8);
+}
+
+.senasanaya-admin-dashboard h1 {
+  border-bottom: 3px solid var(--color-primary);
+  padding-bottom: var(--space-3);
+}
+
+.senasanaya-admin-dashboard__section {
+  margin-top: var(--space-6);
+}
+
+.senasanaya-admin-dashboard__add-form {
+  display: flex;
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+  flex-wrap: wrap;
+}
+
+.senasanaya-admin-dashboard__add-form input {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-base);
+}
+
+.senasanaya-admin-dashboard__add-form button {
+  background: var(--color-primary);
+  border: none;
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-4);
+  font-weight: 700;
+  color: var(--color-text-accent);
+  cursor: pointer;
+}
+
+.senasanaya-admin-dashboard__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.senasanaya-admin-dashboard__table th,
+.senasanaya-admin-dashboard__table td {
+  text-align: left;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.senasanaya-admin-dashboard__actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.senasanaya-admin-dashboard__actions button {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+}
+
+.senasanaya-admin-dashboard__error {
+  color: var(--color-danger);
+}

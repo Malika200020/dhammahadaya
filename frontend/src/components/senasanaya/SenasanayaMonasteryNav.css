@@ -1,0 +1,21 @@
+.senasanaya-monastery-nav {
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-4) 0;
+  display: flex;
+  gap: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.senasanaya-monastery-nav a {
+  padding: var(--space-2) var(--space-1) var(--space-3);
+  font-weight: 700;
+  color: var(--color-ink-muted);
+  text-decoration: none;
+  border-bottom: 3px solid transparent;
+}
+
+.senasanaya-monastery-nav a.senasanaya-monastery-nav__link--active {
+  color: var(--color-primary);
+  border-bottom-color: var(--color-primary);
+}

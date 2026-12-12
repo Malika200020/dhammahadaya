@@ -1,0 +1,136 @@
+.senasanaya-info {
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4) var(--space-8);
+}
+
+.senasanaya-info h1 {
+  border-bottom: 3px solid var(--color-primary);
+  padding-bottom: var(--space-3);
+}
+
+.senasanaya-info__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+}
+
+.senasanaya-info__form label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.senasanaya-info__form input,
+.senasanaya-info__form select {
+  font-family: inherit;
+  font-size: var(--font-size-base);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.senasanaya-info__form input:focus,
+.senasanaya-info__form select:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-tint);
+}
+
+.senasanaya-info__form button[type='submit'] {
+  background: var(--color-primary);
+  border: none;
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-5);
+  font-weight: 700;
+  color: var(--color-text-accent);
+  cursor: pointer;
+}
+
+.senasanaya-info__form button[type='submit']:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.senasanaya-info__form-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.senasanaya-info__clear-btn {
+  background: none;
+  border: 1px solid var(--color-danger);
+  color: var(--color-danger);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-5);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.senasanaya-info__request-pending {
+  font-size: var(--font-size-sm);
+  color: var(--color-ink-muted);
+  font-weight: 600;
+}
+
+.senasanaya-info__numbered-list {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+}
+
+.senasanaya-info__numbered-list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 600;
+  color: var(--color-ink);
+  margin-bottom: var(--space-2);
+}
+
+.senasanaya-info__numbered-list-header button {
+  background: var(--color-primary-tint);
+  border: 1px solid var(--color-primary);
+  color: var(--color-primary-dark);
+  border-radius: var(--radius-md);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.senasanaya-info__numbered-list-row {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.senasanaya-info__numbered-list-row input {
+  flex: 1;
+  font-weight: 400;
+}
+
+.senasanaya-info__numbered-list-row button {
+  background: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  width: 36px;
+  color: var(--color-danger);
+  font-size: var(--font-size-md);
+  cursor: pointer;
+}
+
+.senasanaya-info__error {
+  color: var(--color-danger);
+  font-weight: 400;
+}
+
+.senasanaya-info__success {
+  color: var(--color-success);
+  font-weight: 400;
+}
