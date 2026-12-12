@@ -34,6 +34,15 @@ export const getSession = () => request('/api/admin/auth/me');
 export const changePassword = (newPassword) =>
   request('/api/admin/auth/change-password', { method: 'POST', ...jsonBody({ newPassword }) });
 
+// Super-admin self-service password recovery (client request, 2026-12) —
+// normal admins have no email on file, so this can never apply to them;
+// their reset still goes through a super admin via the Admin Users page.
+export const forgotPassword = (email) =>
+  request('/api/admin/auth/forgot-password', { method: 'POST', ...jsonBody({ email }) });
+
+export const resetForgottenPassword = (code, newPassword) =>
+  request('/api/admin/auth/forgot-password/verify', { method: 'POST', ...jsonBody({ code, newPassword }) });
+
 // Super-admin self-service change, OTP-protected — two steps.
 export const requestOwnPasswordChange = (currentPassword, newPassword) =>
   request('/api/admin/auth/change-own-password/request', { method: 'POST', ...jsonBody({ currentPassword, newPassword }) });

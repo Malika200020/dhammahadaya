@@ -30,6 +30,7 @@ import { DevelopmentPage } from './pages/DevelopmentPage';
 import { SpecialThanksPage } from './pages/SpecialThanksPage';
 import { StaticDocumentPage } from './pages/StaticDocumentPage';
 import { AdminLoginPage } from './pages/admin/AdminLoginPage';
+import { AdminForgotPasswordPage } from './pages/admin/AdminForgotPasswordPage';
 import { AdminEntriesListPage } from './pages/admin/AdminEntriesListPage';
 import { AdminEntryFormPage } from './pages/admin/AdminEntryFormPage';
 import { AdminPdfBooksListPage } from './pages/admin/AdminPdfBooksListPage';
@@ -169,6 +170,7 @@ export function App() {
             refresh() is async and the redirect check ran before it
             resolved, bouncing straight back to login every time. */}
         <Route path="/admin/login" element={<AdminLoginPage />} />
+        <Route path="/admin/forgot-password" element={<AdminForgotPasswordPage />} />
         <Route
           element={
             <AdminSessionProvider>

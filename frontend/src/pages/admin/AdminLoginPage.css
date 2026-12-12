@@ -120,3 +120,14 @@
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }
+
+.admin-login__forgot-link {
+  align-self: center;
+  font-size: var(--font-size-sm);
+  color: var(--color-primary-dark);
+  text-decoration: none;
+}
+
+.admin-login__forgot-link:hover {
+  text-decoration: underline;
+}

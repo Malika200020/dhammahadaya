@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { login, verifyOtp } from '../../api/admin';
 import './AdminLoginPage.css';
 
@@ -114,6 +114,13 @@ export function AdminLoginPage() {
         <button type="submit" disabled={submitting}>
           {submitting ? 'Signing in...' : 'Sign in'}
         </button>
+        {/* Super-admin only (client request, 2026-12) — falls out of the
+            backend naturally rather than needing a role check here: a
+            normal admin's account has no email on file at all, so this
+            can never apply to them. */}
+        <Link to="/admin/forgot-password" className="admin-login__forgot-link">
+          Forgot password?
+        </Link>
       </form>
     </div>
   );

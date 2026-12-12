@@ -37,11 +37,36 @@ function clearChangePasswordOtpSession(sess) {
   delete sess.pwdOtpNewPasswordHash;
 }
 
+// Separate key namespace from otp*/pwdOtp* above (login, and change-own-
+// password while already signed in) — this one runs for a visitor who
+// isn't authenticated at all, so it can't reuse either of those without
+// risking colliding with an in-progress login or password change.
+function clearForgotPasswordSession(sess) {
+  delete sess.resetPendingUserId;
+  delete sess.resetCodeHash;
+  delete sess.resetExpiresAt;
+  delete sess.resetAttempts;
+}
+
 async function sendOtpEmail(email, code) {
   await sendEmail({
     to: email,
     subject: 'Your Dhammahadaya admin login code',
     text: `Your login code is ${code}. It expires in 10 minutes.\n\nIf you didn't try to sign in, you can ignore this email.`,
+  });
+}
+
+// Deliberately distinct subject/wording from sendOtpEmail above, so a
+// recipient can immediately tell this is a password-reset request, not a
+// login attempt, if it wasn't them.
+async function sendForgotPasswordEmail(email, code) {
+  await sendEmail({
+    to: email,
+    subject: 'Reset your Dhammahadaya admin password',
+    text:
+      `Someone requested a password reset for this admin account. Your reset code is ${code}. ` +
+      `It expires in 10 minutes.\n\nYour password has NOT been changed yet — if this wasn't you, ` +
+      `you can safely ignore this email and your password will stay the same.`,
   });
 }
 
@@ -240,6 +265,95 @@ router.post('/change-own-password/verify', requireAdminAuth, async (req, res, ne
       req.session.adminUserId,
     ]);
     clearChangePasswordOtpSession(req.session);
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /forgot-password — { email }. Super-admin only self-service
+// recovery (client request, 2026-12) — normal admins have no email on
+// their account at all (see admin-admin-users.js), so this query can
+// never match one; their password reset still goes through a super admin
+// via the Admin Users page instead, unchanged.
+//
+// Always responds with the same generic message whether or not the email
+// actually matches an account, so this endpoint can't be used to probe
+// which emails have admin accounts — only the presence/absence of the
+// resulting email in that inbox reveals anything.
+router.post('/forgot-password', async (req, res, next) => {
+  try {
+    const { email } = req.body || {};
+    if (!email) return res.status(400).json({ error: 'email is required' });
+    const normalized = String(email).toLowerCase().trim();
+
+    const result = await pool.query(
+      `SELECT id, email FROM admin_users WHERE role = 'super_admin' AND LOWER(email) = $1;`,
+      [normalized]
+    );
+    const user = result.rows[0];
+
+    if (!user) return res.json({ ok: true });
+
+    // Regenerated for the same reason /login does before setting OTP
+    // pending state: this session is moving from anonymous to holding a
+    // sensitive capability (the code that can set this account's
+    // password), so it gets a fresh session ID rather than reusing
+    // whatever ID the visitor already had.
+    const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+    req.session.regenerate(async (err) => {
+      if (err) return next(err);
+      req.session.resetPendingUserId = user.id;
+      req.session.resetCodeHash = hashOtp(code);
+      req.session.resetExpiresAt = Date.now() + OTP_TTL_MS;
+      req.session.resetAttempts = 0;
+      try {
+        await sendForgotPasswordEmail(user.email, code);
+      } catch (emailErr) {
+        return next(emailErr);
+      }
+      res.json({ ok: true });
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /forgot-password/verify — { code, newPassword }. Also kills any
+// other active session(s) for this account (same reasoning as account
+// deletion in admin-admin-users.js) — if the password was forgotten
+// because someone else had taken the account over, this ends their
+// session too, not just this browser's.
+router.post('/forgot-password/verify', async (req, res, next) => {
+  try {
+    const { code, newPassword } = req.body || {};
+    if (!req.session || !req.session.resetPendingUserId) {
+      return res.status(400).json({ error: 'No password reset in progress. Please start again.' });
+    }
+    if (!newPassword || newPassword.length < 8) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters.' });
+    }
+    if (Date.now() > req.session.resetExpiresAt) {
+      clearForgotPasswordSession(req.session);
+      return res.status(401).json({ error: 'Code expired. Please start again.' });
+    }
+    if (!code || hashOtp(String(code).trim()) !== req.session.resetCodeHash) {
+      req.session.resetAttempts = (req.session.resetAttempts || 0) + 1;
+      if (req.session.resetAttempts >= OTP_MAX_ATTEMPTS) {
+        clearForgotPasswordSession(req.session);
+        return res.status(401).json({ error: 'Too many incorrect attempts. Please start again.' });
+      }
+      return res.status(401).json({ error: 'Incorrect code.' });
+    }
+
+    const userId = req.session.resetPendingUserId;
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+    await pool.query('UPDATE admin_users SET password_hash = $1, must_change_password = false WHERE id = $2;', [
+      passwordHash,
+      userId,
+    ]);
+    await pool.query(`DELETE FROM session WHERE sess::jsonb ->> 'adminUserId' = $1;`, [String(userId)]);
+    clearForgotPasswordSession(req.session);
     res.json({ ok: true });
   } catch (err) {
     next(err);
