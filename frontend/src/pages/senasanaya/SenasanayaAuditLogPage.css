@@ -1,0 +1,94 @@
+.senasanaya-audit-log {
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4) var(--space-8);
+}
+
+.senasanaya-audit-log__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.senasanaya-audit-log__header select {
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.senasanaya-audit-log__hint {
+  color: var(--color-ink-muted);
+  font-size: var(--font-size-sm);
+  margin-top: var(--space-2);
+}
+
+.senasanaya-audit-log__error {
+  color: var(--color-danger);
+  margin-top: var(--space-3);
+}
+
+.senasanaya-audit-log__empty {
+  color: var(--color-ink-muted);
+  margin-top: var(--space-5);
+}
+
+.senasanaya-audit-log__table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: var(--space-4);
+  font-size: var(--font-size-sm);
+}
+
+.senasanaya-audit-log__table th,
+.senasanaya-audit-log__table td {
+  text-align: left;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: top;
+}
+
+.senasanaya-audit-log__table th {
+  color: var(--color-ink-muted);
+  font-weight: 600;
+}
+
+.senasanaya-audit-log__time {
+  white-space: nowrap;
+  color: var(--color-ink-muted);
+}
+
+.senasanaya-audit-log__actor-badge {
+  display: inline-block;
+  border-radius: var(--radius-sm);
+  padding: 1px var(--space-2);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  margin-right: var(--space-1);
+}
+
+.senasanaya-audit-log__actor-badge--admin {
+  background: var(--color-primary-tint);
+  color: var(--color-primary-dark);
+}
+
+.senasanaya-audit-log__actor-badge--monastery {
+  background: #dbeafe;
+  color: #1e3a8a;
+}
+
+.senasanaya-audit-log__actor-badge--unknown {
+  background: var(--color-background);
+  color: var(--color-ink-muted);
+}
+
+.senasanaya-audit-log__details {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-size: var(--font-size-xs);
+  color: var(--color-ink-muted);
+  max-width: 320px;
+  word-break: break-word;
+}

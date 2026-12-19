@@ -12,7 +12,12 @@
   gap: var(--space-3);
 }
 
-.senasanaya-reports__header button {
+.senasanaya-reports__print-panel-wrap {
+  flex-basis: 100%;
+  order: 1;
+}
+
+.senasanaya-reports__print-toggle-btn {
   background: var(--color-primary);
   border: none;
   border-radius: var(--radius-md);
@@ -20,6 +25,123 @@
   font-weight: 700;
   color: var(--color-text-accent);
   cursor: pointer;
+}
+
+.senasanaya-reports__print-panel {
+  margin-top: var(--space-3);
+  border: 2px solid var(--color-primary-tint);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+}
+
+.senasanaya-reports__print-panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  background: var(--color-primary-tint);
+  border-bottom: 1px solid var(--color-border);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.senasanaya-reports__print-panel-header h3 {
+  margin: 0;
+  font-size: var(--font-size-md);
+  color: var(--color-primary-dark);
+}
+
+.senasanaya-reports__print-panel-header p {
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-ink-muted);
+}
+
+.senasanaya-reports__print-panel-header button {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border-radius: var(--radius-md);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  cursor: pointer;
+  height: fit-content;
+}
+
+.senasanaya-reports__print-panel-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.senasanaya-reports__print-panel-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  color: var(--color-primary-dark);
+}
+
+.senasanaya-reports__print-panel-fields select,
+.senasanaya-reports__print-panel-fields input {
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-background);
+  color: var(--color-ink);
+}
+
+.senasanaya-reports__print-panel-error {
+  margin: 0 var(--space-4);
+  color: var(--color-danger);
+  background: var(--color-danger-tint);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+.senasanaya-reports__print-panel-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+.senasanaya-reports__print-panel-footer > span {
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  color: var(--color-ink-muted);
+}
+
+.senasanaya-reports__print-panel-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.senasanaya-reports__print-panel-actions button {
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid var(--color-border);
+  background: var(--color-background);
+  color: var(--color-ink);
+}
+
+.senasanaya-reports__print-panel-execute-btn {
+  border: none !important;
+  background: var(--color-primary) !important;
+  color: var(--color-text-accent) !important;
 }
 
 .senasanaya-reports__tabs {
@@ -96,6 +218,123 @@
 .senasanaya-reports__card h3 {
   margin: 0;
   font-size: var(--font-size-base);
+}
+
+.senasanaya-reports__card-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.senasanaya-reports__photo {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.senasanaya-reports__photo--empty {
+  background: var(--color-background);
+}
+
+.senasanaya-reports__card-info {
+  flex: 1 1 200px;
+}
+
+.senasanaya-reports__resident-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.senasanaya-reports__admin-note {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px dashed var(--color-border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.senasanaya-reports__admin-note-text {
+  margin: 0;
+  flex: 1 1 200px;
+  font-size: var(--font-size-sm);
+  color: var(--color-ink);
+  white-space: pre-wrap;
+}
+
+.senasanaya-reports__admin-note-empty {
+  margin: 0;
+  flex: 1 1 200px;
+  font-size: var(--font-size-sm);
+  color: var(--color-ink-muted);
+  font-style: italic;
+}
+
+.senasanaya-reports__admin-note-edit-btn {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.senasanaya-reports__admin-note-textarea {
+  flex: 1 1 100%;
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-2);
+  resize: vertical;
+}
+
+.senasanaya-reports__admin-note-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.senasanaya-reports__admin-note-actions button {
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary-tint);
+  color: var(--color-primary-dark);
+  border-radius: var(--radius-md);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.senasanaya-reports__resident-actions button {
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary-tint);
+  color: var(--color-primary-dark);
+  border-radius: var(--radius-md);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.senasanaya-reports__resident-actions button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.senasanaya-reports__resident-actions-error {
+  color: var(--color-danger);
+  font-size: var(--font-size-xs);
+  flex-basis: 100%;
 }
 
 .senasanaya-reports__card-meta {

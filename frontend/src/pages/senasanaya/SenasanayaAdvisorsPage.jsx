@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
-import { listMyAdvisors, createAdvisor, updateAdvisor, deleteAdvisor, listMyDeleteRequests, createMyDeleteRequest } from '../../api/senasanaya';
+import {
+  listMyAdvisors, createAdvisor, updateAdvisor, deleteAdvisor, listMyDeleteRequests, createMyDeleteRequest,
+  uploadAdvisorPhoto, deleteAdvisorPhoto,
+} from '../../api/senasanaya';
 import { SenasanayaMonasteryNav } from '../../components/senasanaya/SenasanayaMonasteryNav';
+import { SenasanayaCountdown } from '../../components/senasanaya/SenasanayaCountdown';
+import { SenasanayaPhotoUpload } from '../../components/senasanaya/SenasanayaPhotoUpload';
+import { getModifyState } from '../../components/senasanaya/senasanayaWindow';
 import './SenasanayaAdvisorsPage.css';
 
 // Field list and labels taken verbatim (numbering included) from the
@@ -113,11 +119,7 @@ function makeFormFromAdvisor(a) {
   return form;
 }
 
-function canSelfDelete(advisor) {
-  return Date.now() - new Date(advisor.created_at).getTime() <= 24 * 60 * 60 * 1000;
-}
-
-function AdvisorForm({ existing, onSaved, onCancel }) {
+function AdvisorForm({ existing, onSaved, onEditBlocked, onCancel }) {
   const [form, setForm] = useState(() => makeFormFromAdvisor(existing));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -153,6 +155,15 @@ function AdvisorForm({ existing, onSaved, onCancel }) {
       }
       onSaved();
     } catch (err) {
+      // Past the self-service window, editing an existing advisor now
+      // needs a super-admin-approved unlock (Phase 7) — the save itself
+      // is what surfaces this (backend-enforced), so on a 403 here we
+      // offer the "request an edit" flow instead of just showing an
+      // error the user can't act on.
+      if (existing && err.status === 403) {
+        onEditBlocked();
+        return;
+      }
       setError(err.message);
     } finally {
       setSaving(false);
@@ -243,9 +254,11 @@ function AdvisorForm({ existing, onSaved, onCancel }) {
   );
 }
 
-function AdvisorCard({ advisor, isCurrent, requestPending, onEdit, onDeleted, onRequested }) {
+function AdvisorCard({ advisor, isCurrent, requests, onEdit, onDeleted, onRequested, onPhotoChanged }) {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState(null);
+
+  const { canDelete, canEdit, countdownExpiresAt, editRequestPending, deleteRequestPending } = getModifyState(advisor, requests, 'advisor');
 
   async function handleDelete() {
     if (!window.confirm(`"${advisor.advisor_name}" හිමියන්ගේ තොරතුරු මැකීම ස්ථිර කරන්න.`)) return;
@@ -260,25 +273,40 @@ function AdvisorCard({ advisor, isCurrent, requestPending, onEdit, onDeleted, on
     }
   }
 
-  // Past the 24h self-delete window, the prototype replaces the delete
-  // button with a "request deletion" one instead of just blocking it —
-  // submits a reason to senasanaya_delete_requests for a super admin to
-  // approve or reject.
-  async function handleRequestDelete() {
-    const reason = window.prompt('මැකීමට හේතුව සඳහන් කරන්න (Super Admin වෙත ඉල්ලීමක් යෙවීම සඳහා):');
+  // Past the self-service window, the prototype replaces the plain
+  // action button with a "request ..." one instead of just blocking it
+  // — submits a reason to senasanaya_delete_requests for a super admin
+  // to approve or reject. Shared by both the delete button below and
+  // the edit form's onEditBlocked (Phase 7 adds the EDIT kind).
+  async function submitRequest(kind, promptText) {
+    const reason = window.prompt(promptText);
     if (!reason?.trim()) return;
     setError(null);
     try {
-      await createMyDeleteRequest({ target_type: 'advisor', target_id: advisor.id, target_label: advisor.advisor_name, reason });
+      await createMyDeleteRequest({ target_type: 'advisor', target_id: advisor.id, target_label: advisor.advisor_name, reason, request_kind: kind });
       onRequested();
     } catch (err) {
       setError(err.message);
     }
   }
 
+  function handleRequestDelete() {
+    return submitRequest('DELETE', 'මැකීමට හේතුව සඳහන් කරන්න (Super Admin වෙත ඉල්ලීමක් යෙවීම සඳහා):');
+  }
+
+  function handleRequestEdit() {
+    return submitRequest('EDIT', 'සංස්කරණය කිරීමට හේතුව සඳහන් කරන්න (Super Admin වෙත ඉල්ලීමක් යෙවීම සඳහා):');
+  }
+
   return (
     <div className={`senasanaya-advisors__card ${isCurrent ? 'senasanaya-advisors__card--current' : ''}`}>
       <div className="senasanaya-advisors__card-header">
+        <SenasanayaPhotoUpload
+          photoUrl={advisor.photo_url}
+          canEdit={canEdit}
+          onUpload={(file) => uploadAdvisorPhoto(advisor.id, file).then(onPhotoChanged)}
+          onRemove={() => deleteAdvisorPhoto(advisor.id).then(onPhotoChanged)}
+        />
         <div>
           <span className="senasanaya-advisors__badge">
             {isCurrent ? 'දැනට වැඩ සිටින අනුශාසක ස්වාමීන් වහන්සේ' : 'කලින් වැඩ සිටි අනුශාසක හිමි'}
@@ -289,15 +317,24 @@ function AdvisorCard({ advisor, isCurrent, requestPending, onEdit, onDeleted, on
           </p>
         </div>
         <div className="senasanaya-advisors__card-actions">
-          <button type="button" onClick={onEdit}>
-            සංස්කරණය
-          </button>
-          {canSelfDelete(advisor) ? (
+          {countdownExpiresAt ? <SenasanayaCountdown expiresAt={countdownExpiresAt} /> : null}
+          {canEdit ? (
+            <button type="button" onClick={() => onEdit(advisor, handleRequestEdit)}>
+              සංස්කරණය
+            </button>
+          ) : editRequestPending ? (
+            <span className="senasanaya-advisors__delete-expired">සංස්කරණ ඉල්ලීමක් යවා ඇත</span>
+          ) : (
+            <button type="button" className="senasanaya-advisors__request-delete-btn" onClick={handleRequestEdit}>
+              සංස්කරණයට ඉල්ලන්න
+            </button>
+          )}
+          {canDelete ? (
             <button type="button" className="senasanaya-advisors__delete-btn" onClick={handleDelete} disabled={deleting}>
               මකන්න
             </button>
-          ) : requestPending ? (
-            <span className="senasanaya-advisors__delete-expired">ඉල්ලීමක් යවා ඇත</span>
+          ) : deleteRequestPending ? (
+            <span className="senasanaya-advisors__delete-expired">මකීමේ ඉල්ලීමක් යවා ඇත</span>
           ) : (
             <button type="button" className="senasanaya-advisors__request-delete-btn" onClick={handleRequestDelete}>
               මකන්න ඉල්ලීම්
@@ -312,10 +349,15 @@ function AdvisorCard({ advisor, isCurrent, requestPending, onEdit, onDeleted, on
 
 export function SenasanayaAdvisorsPage() {
   const [advisors, setAdvisors] = useState(null);
-  const [pendingAdvisorIds, setPendingAdvisorIds] = useState(new Set());
+  const [requests, setRequests] = useState([]);
   const [error, setError] = useState(null);
   const [mode, setMode] = useState('list'); // 'list' | 'form'
   const [editing, setEditing] = useState(null);
+  // Set only while editing an existing advisor past its own window but
+  // still within an approved-edit unlock's window — if that unlock
+  // expires mid-edit, the save attempt's 403 falls back to this same
+  // "request an edit" prompt the card itself uses.
+  const [editBlockedHandler, setEditBlockedHandler] = useState(null);
 
   function reload() {
     return listMyAdvisors()
@@ -325,7 +367,7 @@ export function SenasanayaAdvisorsPage() {
 
   function reloadRequests() {
     return listMyDeleteRequests()
-      .then((d) => setPendingAdvisorIds(new Set(d.requests.filter((r) => r.target_type === 'advisor').map((r) => r.target_id))))
+      .then((d) => setRequests(d.requests))
       .catch(() => {});
   }
 
@@ -337,6 +379,12 @@ export function SenasanayaAdvisorsPage() {
   if (error && !advisors) return <p className="senasanaya-advisors__error">{error}</p>;
   if (!advisors) return null;
 
+  function openForm(advisor, onEditBlocked) {
+    setEditing(advisor);
+    setEditBlockedHandler(() => onEditBlocked || null);
+    setMode('form');
+  }
+
   if (mode === 'form' || advisors.length === 0) {
     return (
       <>
@@ -344,6 +392,12 @@ export function SenasanayaAdvisorsPage() {
         <div className="senasanaya-advisors">
           <AdvisorForm
             existing={editing}
+            onEditBlocked={async () => {
+              if (editBlockedHandler) await editBlockedHandler();
+              setMode('list');
+              setEditing(null);
+              reloadRequests();
+            }}
             onCancel={() => {
               setMode('list');
               setEditing(null);
@@ -367,45 +421,18 @@ export function SenasanayaAdvisorsPage() {
       <div className="senasanaya-advisors">
         <div className="senasanaya-advisors__toolbar">
           <h1>අනුශාසක ස්වාමීන් වහන්සේලාගේ තොරතුරු</h1>
-          <button
-            type="button"
-            onClick={() => {
-              setEditing(null);
-              setMode('form');
-            }}
-          >
+          <button type="button" onClick={() => openForm(null, null)}>
             + නව අනුශාසක ස්වාමීන් වහන්සේ
           </button>
         </div>
 
-        <AdvisorCard
-          advisor={current}
-          isCurrent
-          requestPending={pendingAdvisorIds.has(current.id)}
-          onEdit={() => {
-            setEditing(current);
-            setMode('form');
-          }}
-          onDeleted={reload}
-          onRequested={reloadRequests}
-        />
+        <AdvisorCard advisor={current} isCurrent requests={requests} onEdit={openForm} onDeleted={reload} onRequested={reloadRequests} onPhotoChanged={reload} />
 
         {past.length > 0 ? (
           <div className="senasanaya-advisors__past">
             <h2>කලින් වැඩ සිටි අනුශාසක හිමිවරු</h2>
             {past.map((a) => (
-              <AdvisorCard
-                key={a.id}
-                advisor={a}
-                isCurrent={false}
-                requestPending={pendingAdvisorIds.has(a.id)}
-                onEdit={() => {
-                  setEditing(a);
-                  setMode('form');
-                }}
-                onDeleted={reload}
-                onRequested={reloadRequests}
-              />
+              <AdvisorCard key={a.id} advisor={a} isCurrent={false} requests={requests} onEdit={openForm} onDeleted={reload} onRequested={reloadRequests} onPhotoChanged={reload} />
             ))}
           </div>
         ) : null}

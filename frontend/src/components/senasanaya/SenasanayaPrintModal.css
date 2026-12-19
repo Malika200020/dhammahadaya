@@ -1,0 +1,169 @@
+.senasanaya-print-modal__overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(42, 37, 32, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+}
+
+.senasanaya-print-modal {
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  max-width: 560px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: var(--shadow-lg);
+}
+
+.senasanaya-print-modal__header {
+  background: var(--color-primary);
+  color: var(--color-text-accent);
+  padding: var(--space-4) var(--space-5);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.senasanaya-print-modal__header h3 {
+  margin: 0;
+  font-size: var(--font-size-md);
+}
+
+.senasanaya-print-modal__header p {
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-xs);
+  opacity: 0.9;
+}
+
+.senasanaya-print-modal__header button {
+  background: rgba(255, 255, 255, 0.15);
+  border: none;
+  border-radius: var(--radius-md);
+  color: var(--color-text-accent);
+  width: 28px;
+  height: 28px;
+  font-size: var(--font-size-md);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.senasanaya-print-modal__loading {
+  padding: var(--space-6);
+  text-align: center;
+  color: var(--color-ink-muted);
+}
+
+.senasanaya-print-modal__body {
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.senasanaya-print-modal__presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.senasanaya-print-modal__presets button {
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary-tint);
+  color: var(--color-primary-dark);
+  border-radius: var(--radius-md);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.senasanaya-print-modal__checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  background: var(--color-background);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: var(--font-size-sm);
+}
+
+.senasanaya-print-modal__checkbox input {
+  width: 16px;
+  height: 16px;
+}
+
+.senasanaya-print-modal__sub-filter {
+  margin-left: var(--space-5);
+  padding: var(--space-3);
+  background: var(--color-primary-tint);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.senasanaya-print-modal__sub-filter label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  color: var(--color-primary-dark);
+}
+
+.senasanaya-print-modal__sub-filter select {
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.senasanaya-print-modal__error {
+  color: var(--color-danger);
+  background: var(--color-danger-tint);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+.senasanaya-print-modal__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-3);
+}
+
+.senasanaya-print-modal__actions button {
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-4);
+  font-weight: 700;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.senasanaya-print-modal__cancel-btn {
+  border: 1px solid var(--color-border);
+  background: var(--color-background);
+  color: var(--color-ink);
+}
+
+.senasanaya-print-modal__print-btn {
+  border: none;
+  background: var(--color-primary);
+  color: var(--color-text-accent);
+}

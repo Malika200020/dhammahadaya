@@ -728,12 +728,92 @@ async function main() {
       requested_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
   `);
+  // Phase 7: edit requests alongside delete requests, and a kept
+  // history instead of deleting the row once resolved (the client's
+  // design shows every request — pending, approved and rejected — with
+  // a status badge, not just a pending queue). request_kind is new
+  // rather than a second table: both kinds share the exact same
+  // monastery/target/reason/approve-or-reject shape, only what
+  // "approve" does differs (DELETE removes the record; EDIT grants a
+  // fresh self-service window on it instead — see
+  // senasanaya-monastery.js's canModifyAdvisor/canModifyResident).
+  await client.query(`ALTER TABLE senasanaya_delete_requests ADD COLUMN IF NOT EXISTS request_kind TEXT NOT NULL DEFAULT 'DELETE';`);
+  await client.query(`ALTER TABLE senasanaya_delete_requests DROP CONSTRAINT IF EXISTS senasanaya_delete_requests_request_kind_check;`);
+  await client.query(`ALTER TABLE senasanaya_delete_requests ADD CONSTRAINT senasanaya_delete_requests_request_kind_check CHECK (request_kind IN ('DELETE', 'EDIT'));`);
+  await client.query(`ALTER TABLE senasanaya_delete_requests ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'PENDING';`);
+  await client.query(`ALTER TABLE senasanaya_delete_requests DROP CONSTRAINT IF EXISTS senasanaya_delete_requests_status_check;`);
+  await client.query(`ALTER TABLE senasanaya_delete_requests ADD CONSTRAINT senasanaya_delete_requests_status_check CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED'));`);
+  await client.query(`ALTER TABLE senasanaya_delete_requests ADD COLUMN IF NOT EXISTS resolved_at TIMESTAMPTZ;`);
+
+  // Replaces the old unconditional unique index: a monastery can still
+  // only have ONE pending request per (target, kind) at a time, but a
+  // past, already-resolved request for that same target must not block
+  // a new one (and an EDIT request and a DELETE request on the same
+  // target are tracked independently, so both need to be able to be
+  // pending at once).
+  await client.query(`DROP INDEX IF EXISTS idx_senasanaya_delete_requests_unique_pending;`);
   await client.query(`
     CREATE UNIQUE INDEX IF NOT EXISTS idx_senasanaya_delete_requests_unique_pending
-      ON senasanaya_delete_requests (monastery_id, target_type, COALESCE(target_id, -1));
+      ON senasanaya_delete_requests (monastery_id, target_type, COALESCE(target_id, -1), request_kind)
+      WHERE status = 'PENDING';
   `);
 
-  console.log('Schema is up to date: admin_users, entries, session, video_series, videos, gallery_images, sponsorship_booking, meditation_application, katina_year, pohoya_calendar, special_thanks, static_document, inquiry_message, newsletter_subscriber, pdf_books, tripitaka_catalogue, youtube_live_setting, greeting_recipient, senasanaya_admins, senasanaya_monasteries, senasanaya_advisor_monks, senasanaya_resident_monks, senasanaya_announcements, senasanaya_delete_requests.');
+  // Phase 9: an optional photo for an advisor/resident monk, stored on
+  // Cloudinary via backend/src/storage (STORAGE_DRIVER=cloudinary). Both
+  // the delivered URL and the Cloudinary public_id are kept — the id is
+  // what storage.deleteFile() needs to remove the old asset when a photo
+  // is replaced or the record is deleted, mirroring how article cover
+  // images are stored elsewhere in this app.
+  await client.query(`ALTER TABLE senasanaya_advisor_monks ADD COLUMN IF NOT EXISTS photo_url TEXT;`);
+  await client.query(`ALTER TABLE senasanaya_advisor_monks ADD COLUMN IF NOT EXISTS photo_key TEXT;`);
+  await client.query(`ALTER TABLE senasanaya_resident_monks ADD COLUMN IF NOT EXISTS photo_url TEXT;`);
+  await client.query(`ALTER TABLE senasanaya_resident_monks ADD COLUMN IF NOT EXISTS photo_key TEXT;`);
+
+  // Phase 10: a private note on a resident, visible/editable only to a
+  // super admin — never returned by any senasanaya-monastery.js route
+  // (see the explicit strip there), so the branch itself can never read
+  // or guess at its existence. Deliberately resident-only, matching the
+  // client's request; advisors don't get one.
+  await client.query(`ALTER TABLE senasanaya_resident_monks ADD COLUMN IF NOT EXISTS admin_note TEXT;`);
+
+  // Phase 11: a third, lower admin tier — 'directory_admin' ("Authorized
+  // Admin" per the client) can only manage the monastery directory
+  // itself (create/view/rename/reset-password/delete a monastery); every
+  // other admin route (reports, requests, announcements, the private
+  // resident note, admin management) stays blocked to it, enforced in
+  // senasanaya-admin.js's blockDirectoryAdmin. Widens the existing CHECK
+  // rather than a new table, same reasoning as every other admin role
+  // here being a plain column, not a separate roles table.
+  await client.query(`ALTER TABLE senasanaya_admins DROP CONSTRAINT IF EXISTS senasanaya_admins_role_check;`);
+  await client.query(`ALTER TABLE senasanaya_admins ADD CONSTRAINT senasanaya_admins_role_check CHECK (role IN ('root_super_admin', 'super_admin', 'directory_admin'));`);
+
+  // Phase 12: an append-only audit log of every mutating action across
+  // the whole registry (logins, creates/edits/deletes, photo changes,
+  // transfers, promotions, request approvals/rejections, announcements)
+  // — written by backend/src/senasanayaAudit.js's logAudit(), read only
+  // by GET /api/senasanaya/admin/audit-log, which senasanaya-admin.js
+  // gates to root_super_admin alone (matching the prototype's
+  // isSudassiMaster()-only visibility). Unlike the prototype's
+  // addAuditLog() — which kept only the last 150 entries in
+  // localStorage — nothing here is pruned: a real Postgres table has no
+  // reason to throw old entries away, and an audit trail is more useful
+  // complete than capped.
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS senasanaya_audit_log (
+      id SERIAL PRIMARY KEY,
+      actor_type TEXT NOT NULL CHECK (actor_type IN ('admin', 'monastery', 'unknown')),
+      actor_label TEXT NOT NULL,
+      action TEXT NOT NULL,
+      details JSONB NOT NULL DEFAULT '{}',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+  `);
+  await client.query(`
+    CREATE INDEX IF NOT EXISTS idx_senasanaya_audit_log_created_at
+      ON senasanaya_audit_log (created_at DESC);
+  `);
+
+  console.log('Schema is up to date: admin_users, entries, session, video_series, videos, gallery_images, sponsorship_booking, meditation_application, katina_year, pohoya_calendar, special_thanks, static_document, inquiry_message, newsletter_subscriber, pdf_books, tripitaka_catalogue, youtube_live_setting, greeting_recipient, senasanaya_admins, senasanaya_monasteries, senasanaya_advisor_monks, senasanaya_resident_monks, senasanaya_announcements, senasanaya_delete_requests, senasanaya_audit_log.');
   await client.end();
 }
 

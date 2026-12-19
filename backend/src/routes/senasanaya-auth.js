@@ -1,6 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const { pool } = require('../db');
+const { logAudit } = require('../senasanayaAudit');
 
 const router = express.Router();
 
@@ -41,6 +42,7 @@ router.post('/login', async (req, res, next) => {
       req.session.senasanayaMonasteryId = monastery.id;
       req.session.senasanayaMonasteryName = monastery.name;
       req.session.senasanayaMustChangePassword = monastery.must_change_password;
+      logAudit(req, 'monastery.login', {});
       res.json({ name: monastery.name, mustChangePassword: monastery.must_change_password });
     });
   } catch (err) {
@@ -72,6 +74,7 @@ router.post('/admin-login', async (req, res, next) => {
       req.session.senasanayaAdminUsername = admin.username;
       req.session.senasanayaAdminRole = admin.role;
       req.session.senasanayaMustChangePassword = admin.must_change_password;
+      logAudit(req, 'admin.login', { role: admin.role });
       res.json({ username: admin.username, role: admin.role, mustChangePassword: admin.must_change_password });
     });
   } catch (err) {
@@ -107,6 +110,7 @@ router.post('/change-password', async (req, res, next) => {
     }
 
     req.session.senasanayaMustChangePassword = false;
+    await logAudit(req, 'password.forced_change', {});
     res.json({ ok: true });
   } catch (err) {
     next(err);

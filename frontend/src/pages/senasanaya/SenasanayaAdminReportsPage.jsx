@@ -1,13 +1,34 @@
 import { useEffect, useMemo, useState } from 'react';
-import { listAllMonasteriesReport, listAllAdvisorsReport, listAllResidentsReport } from '../../api/senasanaya';
+import {
+  listAllMonasteriesReport,
+  listAllAdvisorsReport,
+  listAllResidentsReport,
+  transferResident,
+  promoteResidentToAdvisor,
+  updateResidentAdminNote,
+} from '../../api/senasanaya';
 import { SenasanayaAdminNav } from '../../components/senasanaya/SenasanayaAdminNav';
+import {
+  RESIDENT_PRINT_STATUS_OPTIONS,
+  buildAdvisorsSection,
+  buildMonasteryInfoSection,
+  buildMonasterySummarySection,
+  buildResidentsSection,
+  filterAdvisorsForPrint,
+  filterResidentsForPrint,
+  printSenasanayaArea,
+} from '../../components/senasanaya/senasanayaPrintContent';
 import './SenasanayaAdminReportsPage.css';
 
 // Phase 4: the prototype's super-admin "master dashboard" tabs
 // (sa-tab-senasana / sa-tab-anushasaka / sa-tab-residents), rebuilt as
 // read-only aggregate views over every monastery's own data plus the
-// prototype's search/filter controls and a print button. The
-// deletion-request and announcements tabs are Phase 5, not here.
+// prototype's search/filter controls. The deletion-request and
+// announcements tabs are Phase 5, not here. Phase 6 replaces the plain
+// print button below with SuperAdminPrintPanel — a dedicated,
+// dismissible filter panel (category → monastery → sub-filter →
+// keyword, with a live match count) matching the client's
+// saPrintFilterPanel in docs/Fix_Print_Functionality.html.
 
 // Same status derivation as SenasanayaResidentsPage.jsx's
 // getResidentStatus(), duplicated rather than shared — matching this
@@ -44,6 +65,177 @@ const TABS = [
 
 function uniqueSorted(values) {
   return [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'si'));
+}
+
+const PRINT_CATEGORIES = [
+  { value: 'ALL_SUMMARY', label: 'සියලු සේනාසන සාරාංශය' },
+  { value: 'MONASTERIES', label: 'ශාඛා සේනාසන තොරතුරු' },
+  { value: 'ADVISORS', label: 'අනුශාසක ස්වාමීන් වහන්සේලා' },
+  { value: 'RESIDENTS', label: 'නේවාසික ස්වාමීන් වහන්සේලා' },
+];
+
+const MONASTERY_SUB_FILTER_OPTIONS = [
+  { value: 'ALL', label: 'සියලු තොරතුරු තත්ත්ව' },
+  { value: 'HAS_INFO', label: 'මූලික තොරතුරු ඇතුළත් කළ' },
+  { value: 'NO_INFO', label: 'මූලික තොරතුරු නොමැති' },
+  { value: 'HAS_ADVISOR', label: 'අනුශාසක හිමිනමක් සිටින' },
+];
+
+const ADVISOR_SUB_FILTER_OPTIONS = [
+  { value: 'ALL', label: 'සියල්ල' },
+  { value: 'CURRENT', label: 'වර්තමාන අනුශාසක ස්වාමීන් වහන්සේ පමණක්' },
+  { value: 'FORMER', label: 'කලින් වැඩ සිටි අනුශාසක හිමිවරුන් පමණක්' },
+];
+
+function SuperAdminPrintPanel({ monasteries, advisors, residents }) {
+  const [open, setOpen] = useState(false);
+  const [category, setCategory] = useState('ALL_SUMMARY');
+  const [monasteryFilter, setMonasteryFilter] = useState('');
+  const [subFilter, setSubFilter] = useState('ALL');
+  const [keyword, setKeyword] = useState('');
+  const [error, setError] = useState(null);
+
+  const monasteryNames = useMemo(() => uniqueSorted(monasteries.map((m) => m.name)), [monasteries]);
+
+  const subFilterOptions =
+    category === 'MONASTERIES' ? MONASTERY_SUB_FILTER_OPTIONS : category === 'ADVISORS' ? ADVISOR_SUB_FILTER_OPTIONS : category === 'RESIDENTS' ? RESIDENT_PRINT_STATUS_OPTIONS : [{ value: 'ALL', label: 'සියල්ල' }];
+
+  function handleCategoryChange(next) {
+    setCategory(next);
+    setSubFilter('ALL');
+    setError(null);
+  }
+
+  const matched = useMemo(() => {
+    const q = keyword.trim().toLowerCase();
+    if (category === 'MONASTERIES') {
+      return monasteries.filter((m) => {
+        if (monasteryFilter && m.name !== monasteryFilter) return false;
+        if (subFilter === 'HAS_INFO' && !isMonasteryFilled(m)) return false;
+        if (subFilter === 'NO_INFO' && isMonasteryFilled(m)) return false;
+        if (subFilter === 'HAS_ADVISOR' && !m.current_advisor) return false;
+        if (q && !`${m.name} ${m.province || ''} ${m.district || ''}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+    }
+    if (category === 'ADVISORS') {
+      return filterAdvisorsForPrint(advisors, subFilter).filter((a) => {
+        if (monasteryFilter && a.monastery_name !== monasteryFilter) return false;
+        if (q && !`${a.advisor_name} ${a.monastery_name} ${a.nic || ''}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+    }
+    if (category === 'RESIDENTS') {
+      return filterResidentsForPrint(residents, subFilter).filter((r) => {
+        if (monasteryFilter && r.monastery_name !== monasteryFilter) return false;
+        if (q && !`${r.full_name} ${r.monastery_name} ${r.nic || ''}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+    }
+    return (monasteryFilter ? monasteries.filter((m) => m.name === monasteryFilter) : monasteries).filter((m) => {
+      if (!q) return true;
+      return `${m.name} ${m.province || ''} ${m.district || ''}`.toLowerCase().includes(q);
+    });
+  }, [category, monasteryFilter, subFilter, keyword, monasteries, advisors, residents]);
+
+  function handleReset() {
+    setCategory('ALL_SUMMARY');
+    setMonasteryFilter('');
+    setSubFilter('ALL');
+    setKeyword('');
+    setError(null);
+  }
+
+  function handleExecute() {
+    if (matched.length === 0) {
+      setError('ගැලපෙන වාර්තා නොමැත.');
+      return;
+    }
+    setError(null);
+    if (category === 'MONASTERIES') {
+      printSenasanayaArea('ශාඛා සේනාසන තොරතුරු', matched.map((m) => buildMonasteryInfoSection(m)).join(''));
+    } else if (category === 'ADVISORS') {
+      printSenasanayaArea('අනුශාසක ස්වාමීන් වහන්සේලා', buildAdvisorsSection(matched, 'ALL'));
+    } else if (category === 'RESIDENTS') {
+      printSenasanayaArea('නේවාසික ස්වාමීන් වහන්සේලා', buildResidentsSection(matched, 'ALL'));
+    } else {
+      printSenasanayaArea('සියලු සේනාසන සාරාංශය', buildMonasterySummarySection(matched, advisors, residents));
+    }
+  }
+
+  return (
+    <div className="senasanaya-reports__print-panel-wrap senasanaya-reports__no-print">
+      <button type="button" className="senasanaya-reports__print-toggle-btn" onClick={() => setOpen((o) => !o)}>
+        {open ? 'මුද්‍රණ පෙරහන සඟවන්න' : 'මුද්‍රණය'}
+      </button>
+
+      {open ? (
+        <div className="senasanaya-reports__print-panel">
+          <div className="senasanaya-reports__print-panel-header">
+            <div>
+              <h3>Super Admin මුද්‍රණ පෙරහන (Print Filter)</h3>
+              <p>සමස්ත සේනාසන, අනුශාසක හිමිවරුන් හෝ නේවාසික හිමිවරුන් පෙරහන් කර මුද්‍රණය කරන්න</p>
+            </div>
+            <button type="button" onClick={() => setOpen(false)}>
+              සඟවන්න &times;
+            </button>
+          </div>
+
+          <div className="senasanaya-reports__print-panel-fields">
+            <label>
+              1. මුද්‍රණය කළ යුතු කොටස
+              <select value={category} onChange={(e) => handleCategoryChange(e.target.value)}>
+                {PRINT_CATEGORIES.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              2. සේනාසනය (විකල්ප)
+              <select value={monasteryFilter} onChange={(e) => setMonasteryFilter(e.target.value)}>
+                <option value="">-- සියලුම සේනාසන --</option>
+                {monasteryNames.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              3. තත්ත්වය / පෙරහන
+              <select value={subFilter} onChange={(e) => setSubFilter(e.target.value)}>
+                {subFilterOptions.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              4. නම / NIC / දිස්ත්‍රික්කය
+              <input type="text" placeholder="සෙවුම් පදයක් ඇතුළත් කරන්න..." value={keyword} onChange={(e) => setKeyword(e.target.value)} />
+            </label>
+          </div>
+
+          {error ? <p className="senasanaya-reports__print-panel-error">{error}</p> : null}
+
+          <div className="senasanaya-reports__print-panel-footer">
+            <span>{matched.length} ක් ගැලපේ</span>
+            <div className="senasanaya-reports__print-panel-actions">
+              <button type="button" onClick={handleReset}>
+                පෙරහන් යළි සකසන්න
+              </button>
+              <button type="button" className="senasanaya-reports__print-panel-execute-btn" onClick={handleExecute}>
+                පෙරහන් කළ වාර්තාව මුද්‍රණය කරන්න
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 function MonasteriesTab({ monasteries }) {
@@ -174,12 +366,21 @@ function AdvisorsTab({ advisors }) {
       <div className="senasanaya-reports__list">
         {filtered.map((a) => (
           <div key={a.id} className="senasanaya-reports__card">
-            <h3>
-              {a.advisor_name} <span className="senasanaya-reports__badge">{a.is_current ? 'දැනට වැඩ සිටින' : 'කලින් වැඩ සිටි'}</span>
-            </h3>
-            <p className="senasanaya-reports__card-meta">
-              {a.monastery_name} • දුරකතන: {a.mobile || '—'} | ජා.හැ.අ: {a.nic || '—'} | අනුශාසකත්වය: {a.advisor_year ? String(a.advisor_year).slice(0, 10) : '—'}
-            </p>
+            <div className="senasanaya-reports__card-row">
+              {a.photo_url ? (
+                <img className="senasanaya-reports__photo" src={a.photo_url} alt="" />
+              ) : (
+                <div className="senasanaya-reports__photo senasanaya-reports__photo--empty" />
+              )}
+              <div className="senasanaya-reports__card-info">
+                <h3>
+                  {a.advisor_name} <span className="senasanaya-reports__badge">{a.is_current ? 'දැනට වැඩ සිටින' : 'කලින් වැඩ සිටි'}</span>
+                </h3>
+                <p className="senasanaya-reports__card-meta">
+                  {a.monastery_name} • දුරකතන: {a.mobile || '—'} | ජා.හැ.අ: {a.nic || '—'} | අනුශාසකත්වය: {a.advisor_year ? String(a.advisor_year).slice(0, 10) : '—'}
+                </p>
+              </div>
+            </div>
           </div>
         ))}
         {filtered.length === 0 ? <p className="senasanaya-reports__empty">ගැලපෙන අනුශාසක හිමිවරු නැත.</p> : null}
@@ -188,7 +389,142 @@ function AdvisorsTab({ advisors }) {
   );
 }
 
-function ResidentsTab({ residents }) {
+// Phase 8: transfer + promote are super-admin-only, cross-tenant
+// actions with no monastery-side equivalent (a branch can never move or
+// promote its own residents across tenants) — so they live here on the
+// aggregate residents tab, not on the monastery's own residents page.
+function ResidentActionsMenu({ resident, monasteries, onChanged }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  async function handleTransfer() {
+    const otherNames = monasteries.filter((m) => m.name !== resident.monastery_name).map((m) => m.name);
+    if (otherNames.length === 0) {
+      window.alert('මාරු කළ හැකි වෙනත් සේනාසනයක් නොමැත.');
+      return;
+    }
+    const targetName = window.prompt(`මාරු කළ යුතු නව සේනාසනය තෝරන්න:\n${otherNames.join('\n')}`);
+    if (!targetName?.trim()) return;
+    const target = monasteries.find((m) => m.name === targetName.trim());
+    if (!target) {
+      window.alert('එම නමින් සේනාසනයක් හමු නොවීය. නම හරියටම ටයිප් කරන්න.');
+      return;
+    }
+    if (!window.confirm(`"${resident.full_name}" හිමියන් "${resident.monastery_name}" සිට "${target.name}" වෙත මාරු කිරීම තහවුරු කරන්න.`)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await transferResident(resident.id, target.id);
+      onChanged();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handlePromote() {
+    if (!window.confirm(`"${resident.full_name}" හිමියන් "${resident.monastery_name}" සේනාසනයේ වර්තමාන අනුශාසක ලෙස පත් කිරීම තහවුරු කරන්න.`))
+      return;
+    setBusy(true);
+    setError(null);
+    try {
+      await promoteResidentToAdvisor(resident.id);
+      window.alert(`"${resident.full_name}" හිමිවරුන් වර්තමාන අනුශාසක ලෙස පත් කරන ලදී.`);
+      onChanged();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="senasanaya-reports__resident-actions senasanaya-reports__no-print">
+      <button type="button" onClick={handleTransfer} disabled={busy}>
+        මාරු කරන්න
+      </button>
+      <button type="button" onClick={handlePromote} disabled={busy}>
+        අනුශාසක ලෙස පත් කරන්න
+      </button>
+      {error ? <span className="senasanaya-reports__resident-actions-error">{error}</span> : null}
+    </div>
+  );
+}
+
+// Phase 10: a private note a super admin can keep on a resident — never
+// sent to, or shown on, any monastery-facing page (senasanaya-monastery.js
+// strips admin_note from every response it returns to a branch), so this
+// admin-only aggregate page is the only place it's ever read or written.
+// senasanaya-reports__no-print keeps it out of a plain browser print of
+// this page too, same as the other interactive-only controls here — the
+// actual print modal (SuperAdminPrintPanel) builds its own content and
+// was never given this field to include.
+function ResidentAdminNote({ resident, onChanged }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(resident.admin_note || '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  function startEditing() {
+    setDraft(resident.admin_note || '');
+    setError(null);
+    setEditing(true);
+  }
+
+  async function handleSave() {
+    setBusy(true);
+    setError(null);
+    try {
+      await updateResidentAdminNote(resident.id, draft);
+      setEditing(false);
+      onChanged();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (editing) {
+    return (
+      <div className="senasanaya-reports__admin-note senasanaya-reports__no-print">
+        <textarea
+          className="senasanaya-reports__admin-note-textarea"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          placeholder="Super Admin සටහන (මෙම සේනාසනයට නොපෙනේ)..."
+          rows={3}
+          autoFocus
+        />
+        <div className="senasanaya-reports__admin-note-actions">
+          <button type="button" onClick={handleSave} disabled={busy}>
+            {busy ? 'සුරකිමින්...' : 'සුරකින්න'}
+          </button>
+          <button type="button" onClick={() => setEditing(false)} disabled={busy}>
+            අවලංගු කරන්න
+          </button>
+        </div>
+        {error ? <span className="senasanaya-reports__resident-actions-error">{error}</span> : null}
+      </div>
+    );
+  }
+
+  return (
+    <div className="senasanaya-reports__admin-note senasanaya-reports__no-print">
+      {resident.admin_note ? (
+        <p className="senasanaya-reports__admin-note-text">🔒 {resident.admin_note}</p>
+      ) : (
+        <p className="senasanaya-reports__admin-note-empty">🔒 Super Admin සටහනක් නැත</p>
+      )}
+      <button type="button" className="senasanaya-reports__admin-note-edit-btn" onClick={startEditing}>
+        සටහන සංස්කරණය
+      </button>
+    </div>
+  );
+}
+
+function ResidentsTab({ residents, monasteries, onChanged }) {
   const [search, setSearch] = useState('');
   const [monastery, setMonastery] = useState('');
   const [statusKey, setStatusKey] = useState(null);
@@ -231,13 +567,24 @@ function ResidentsTab({ residents }) {
             const st = getResidentStatus(r);
             return (
               <div key={r.id} className={`senasanaya-reports__card ${st.className}`}>
-                <h3>
-                  {r.full_name} <span className="senasanaya-reports__badge">{st.badge}</span>
-                </h3>
-                <p className="senasanaya-reports__card-meta">
-                  {r.monastery_name} • දුරකතන: {r.phone || '—'} | ජා.හැ.අ: {r.nic || '—'} | පැමිණි වර්ෂය:{' '}
-                  {r.arrival_year ? String(r.arrival_year).slice(0, 10) : '—'}
-                </p>
+                <div className="senasanaya-reports__card-row">
+                  {r.photo_url ? (
+                    <img className="senasanaya-reports__photo" src={r.photo_url} alt="" />
+                  ) : (
+                    <div className="senasanaya-reports__photo senasanaya-reports__photo--empty" />
+                  )}
+                  <div className="senasanaya-reports__card-info">
+                    <h3>
+                      {r.full_name} <span className="senasanaya-reports__badge">{st.badge}</span>
+                    </h3>
+                    <p className="senasanaya-reports__card-meta">
+                      {r.monastery_name} • දුරකතන: {r.phone || '—'} | ජා.හැ.අ: {r.nic || '—'} | පැමිණි වර්ෂය:{' '}
+                      {r.arrival_year ? String(r.arrival_year).slice(0, 10) : '—'}
+                    </p>
+                  </div>
+                  <ResidentActionsMenu resident={r} monasteries={monasteries} onChanged={onChanged} />
+                </div>
+                <ResidentAdminNote resident={r} onChanged={onChanged} />
               </div>
             );
           })}
@@ -273,14 +620,18 @@ export function SenasanayaAdminReportsPage() {
   const [residents, setResidents] = useState(null);
   const [error, setError] = useState(null);
 
-  useEffect(() => {
-    Promise.all([listAllMonasteriesReport(), listAllAdvisorsReport(), listAllResidentsReport()])
+  function reload() {
+    return Promise.all([listAllMonasteriesReport(), listAllAdvisorsReport(), listAllResidentsReport()])
       .then(([m, a, r]) => {
         setMonasteries(m.monasteries);
         setAdvisors(a.advisors);
         setResidents(r.residents);
       })
       .catch((err) => setError(err.message));
+  }
+
+  useEffect(() => {
+    reload();
   }, []);
 
   if (error) return <p className="senasanaya-reports__error">{error}</p>;
@@ -292,9 +643,7 @@ export function SenasanayaAdminReportsPage() {
       <div className="senasanaya-reports">
         <div className="senasanaya-reports__header senasanaya-reports__no-print">
           <h1>රෝහණ පාර්ශවයේ වනවාස සංඝසභාව — සමස්ත වාර්තා</h1>
-          <button type="button" onClick={() => window.print()}>
-            මුද්‍රණය
-          </button>
+          <SuperAdminPrintPanel monasteries={monasteries} advisors={advisors} residents={residents} />
         </div>
 
         <nav className="senasanaya-reports__tabs senasanaya-reports__no-print">
@@ -309,7 +658,7 @@ export function SenasanayaAdminReportsPage() {
 
         {tab === 'monasteries' ? <MonasteriesTab monasteries={monasteries} /> : null}
         {tab === 'advisors' ? <AdvisorsTab advisors={advisors} /> : null}
-        {tab === 'residents' ? <ResidentsTab residents={residents} /> : null}
+        {tab === 'residents' ? <ResidentsTab residents={residents} monasteries={monasteries} onChanged={reload} /> : null}
       </div>
     </>
   );

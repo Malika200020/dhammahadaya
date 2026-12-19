@@ -1,0 +1,24 @@
+/* Client's palette (docs/Fix_Print_Functionality.html's tailwind.config,
+   the newer of the two prototypes they sent — its hex values win over
+   the slightly different ones in the original පුවරුව file). Every
+   senasanaya-*.css file already styles itself with these same custom
+   property *names* (--color-primary, --color-surface, etc.), so
+   redefining them only inside this wrapper re-themes the whole section
+   with no per-file edits — and leaves the main site's own tokens.css
+   completely untouched outside it. */
+.senasanaya-theme {
+  --color-primary: #6b1d1d; /* maroon */
+  --color-primary-dark: #4e1313; /* maroon dark */
+  --color-primary-tint: #fdf3e1; /* saffron pale */
+  --color-text-accent: #fcf9f2; /* ivory — text on the maroon fill, not the main site's dark-on-orange pairing */
+  --color-border: #e6dccb; /* borderSoft */
+  --color-background: #fcf9f2; /* ivory */
+  --color-surface: #ffffff;
+  --color-ink: #2a2520; /* charcoal */
+  --color-ink-muted: rgba(42, 37, 32, 0.65);
+  --color-text-muted: rgba(42, 37, 32, 0.65);
+
+  background: var(--color-background);
+  color: var(--color-ink);
+  min-height: 100vh;
+}

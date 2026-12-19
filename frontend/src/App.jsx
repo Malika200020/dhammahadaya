@@ -40,8 +40,12 @@ import { SenasanayaAdminDashboardPage } from './pages/senasanaya/SenasanayaAdmin
 import { SenasanayaAdminReportsPage } from './pages/senasanaya/SenasanayaAdminReportsPage';
 import { SenasanayaAdminRequestsPage } from './pages/senasanaya/SenasanayaAdminRequestsPage';
 import { SenasanayaAdminAnnouncementsPage } from './pages/senasanaya/SenasanayaAdminAnnouncementsPage';
+import { SenasanayaAuditLogPage } from './pages/senasanaya/SenasanayaAuditLogPage';
 import { SenasanayaSessionProvider } from './components/senasanaya/SenasanayaSessionProvider';
 import { RequireSenasanayaAuth } from './components/senasanaya/RequireSenasanayaAuth';
+import { RequireSenasanayaFullAdmin } from './components/senasanaya/RequireSenasanayaFullAdmin';
+import { RequireSenasanayaRootAdmin } from './components/senasanaya/RequireSenasanayaRootAdmin';
+import { SenasanayaThemeWrapper } from './components/senasanaya/SenasanayaThemeWrapper';
 import { AdminEntriesListPage } from './pages/admin/AdminEntriesListPage';
 import { AdminEntryFormPage } from './pages/admin/AdminEntryFormPage';
 import { AdminPdfBooksListPage } from './pages/admin/AdminPdfBooksListPage';
@@ -278,26 +282,36 @@ export function App() {
             backend/src/app.js's senasanaya routes). change-password is
             reachable by either session type (monastery or admin), so it
             sits inside the provider but outside either type-specific
-            RequireSenasanayaAuth guard. */}
-        <Route path="/senasanaya/login" element={<SenasanayaLoginPage />} />
-        <Route
-          element={
-            <SenasanayaSessionProvider>
-              <Outlet />
-            </SenasanayaSessionProvider>
-          }
-        >
-          <Route path="/senasanaya/change-password" element={<SenasanayaChangePasswordPage />} />
-          <Route element={<RequireSenasanayaAuth type="monastery" />}>
-            <Route path="/senasanaya/dashboard" element={<SenasanayaMonasteryInfoPage />} />
-            <Route path="/senasanaya/advisors" element={<SenasanayaAdvisorsPage />} />
-            <Route path="/senasanaya/residents" element={<SenasanayaResidentsPage />} />
-          </Route>
-          <Route element={<RequireSenasanayaAuth type="admin" />}>
-            <Route path="/senasanaya/admin" element={<SenasanayaAdminDashboardPage />} />
-            <Route path="/senasanaya/admin/reports" element={<SenasanayaAdminReportsPage />} />
-            <Route path="/senasanaya/admin/requests" element={<SenasanayaAdminRequestsPage />} />
-            <Route path="/senasanaya/admin/announcements" element={<SenasanayaAdminAnnouncementsPage />} />
+            RequireSenasanayaAuth guard. SenasanayaThemeWrapper (Phase 6)
+            wraps both the login page and the provider tree so the whole
+            section — signed in or not — gets the client's distinct
+            maroon/saffron palette. */}
+        <Route element={<SenasanayaThemeWrapper />}>
+          <Route path="/senasanaya/login" element={<SenasanayaLoginPage />} />
+          <Route
+            element={
+              <SenasanayaSessionProvider>
+                <Outlet />
+              </SenasanayaSessionProvider>
+            }
+          >
+            <Route path="/senasanaya/change-password" element={<SenasanayaChangePasswordPage />} />
+            <Route element={<RequireSenasanayaAuth type="monastery" />}>
+              <Route path="/senasanaya/dashboard" element={<SenasanayaMonasteryInfoPage />} />
+              <Route path="/senasanaya/advisors" element={<SenasanayaAdvisorsPage />} />
+              <Route path="/senasanaya/residents" element={<SenasanayaResidentsPage />} />
+            </Route>
+            <Route element={<RequireSenasanayaAuth type="admin" />}>
+              <Route path="/senasanaya/admin" element={<SenasanayaAdminDashboardPage />} />
+              <Route element={<RequireSenasanayaFullAdmin />}>
+                <Route path="/senasanaya/admin/reports" element={<SenasanayaAdminReportsPage />} />
+                <Route path="/senasanaya/admin/requests" element={<SenasanayaAdminRequestsPage />} />
+                <Route path="/senasanaya/admin/announcements" element={<SenasanayaAdminAnnouncementsPage />} />
+                <Route element={<RequireSenasanayaRootAdmin />}>
+                  <Route path="/senasanaya/admin/audit-log" element={<SenasanayaAuditLogPage />} />
+                </Route>
+              </Route>
+            </Route>
           </Route>
         </Route>
 

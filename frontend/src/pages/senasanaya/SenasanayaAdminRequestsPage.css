@@ -43,6 +43,56 @@
   overflow: hidden;
 }
 
+.senasanaya-admin-requests__card--resolved {
+  border-color: var(--color-border);
+  opacity: 0.85;
+}
+
+.senasanaya-admin-requests__card--resolved .senasanaya-admin-requests__card-header {
+  background: var(--color-background);
+  border-bottom-color: var(--color-border);
+}
+
+.senasanaya-admin-requests__kind-badge {
+  display: inline-block;
+  background: #fecaca;
+  color: #7f1d1d;
+  border-radius: var(--radius-md);
+  padding: 0 var(--space-2);
+  margin-left: var(--space-1);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+}
+
+.senasanaya-admin-requests__kind-badge--edit {
+  background: #bae6fd;
+  color: #0c4a6e;
+}
+
+.senasanaya-admin-requests__status-badge {
+  display: inline-block;
+  border-radius: var(--radius-pill);
+  padding: 0 var(--space-2);
+  margin-left: var(--space-1);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+}
+
+.senasanaya-admin-requests__status-badge--pending {
+  background: #fde68a;
+  color: #78350f;
+}
+
+.senasanaya-admin-requests__status-badge--approved {
+  background: #bbf7d0;
+  color: #14532d;
+}
+
+.senasanaya-admin-requests__status-badge--rejected {
+  background: #e5e7eb;
+  color: #374151;
+}
+
 .senasanaya-admin-requests__card-header {
   display: flex;
   flex-wrap: wrap;
@@ -91,6 +141,10 @@
 .senasanaya-admin-requests__approve-btn {
   background: var(--color-danger);
   color: white;
+}
+
+.senasanaya-admin-requests__approve-btn--edit {
+  background: var(--color-primary);
 }
 
 .senasanaya-admin-requests__reject-btn {

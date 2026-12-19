@@ -1,8 +1,27 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
+const multer = require('multer');
 const { pool } = require('../db');
+const storage = require('../storage');
+const { logAudit } = require('../senasanayaAudit');
 
 const router = express.Router();
+
+// Phase 9: advisor/resident photo. Same multer setup (memory storage,
+// image-only, 8MB cap) as the main site's admin-uploads route; the
+// actual upload target (local disk in dev, Cloudinary in production)
+// is decided entirely by STORAGE_DRIVER, so nothing here changes
+// between environments.
+const uploadPhoto = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 8 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (!/^image\//.test(file.mimetype)) {
+      return cb(new Error('Only image uploads are allowed'));
+    }
+    cb(null, true);
+  },
+});
 
 // Mounted behind requireSenasanayaMonastery in app.js — every route here
 // acts on the logged-in monastery's own row (req.session.senasanayaMonasteryId),
@@ -42,6 +61,7 @@ router.put('/me', async (req, res, next) => {
       `UPDATE senasanaya_monasteries SET ${setClause}, updated_at = now() WHERE id = $1 RETURNING *;`,
       [req.session.senasanayaMonasteryId, ...values]
     );
+    await logAudit(req, 'monastery.info.update', { fields });
     res.json({ monastery: result.rows[0] });
   } catch (err) {
     next(err);
@@ -49,12 +69,14 @@ router.put('/me', async (req, res, next) => {
 });
 
 // DELETE /me/info — the prototype's `data.senasana = null`: clears this
-// monastery's own info fields back to empty, within the same 24h
-// self-delete window as advisor/resident rows below, measured from this
-// row's own updated_at (every PUT /me above resets that clock, same as
-// the prototype's savedAt resetting on every save of the info form).
-// Past the window, the frontend should fall back to POST
-// /delete-requests with target_type 'monastery_info' instead.
+// monastery's own info fields back to empty, within the same
+// self-service window as advisor/resident rows below, measured from
+// this row's own updated_at (every PUT /me above resets that clock,
+// same as the prototype's savedAt resetting on every save of the info
+// form). Past the window, the frontend should fall back to POST
+// /delete-requests with target_type 'monastery_info' instead. Editing
+// your own info has no window at all — only deleting (clearing) it
+// does, same as advisor/resident records below.
 router.delete('/me/info', async (req, res, next) => {
   try {
     const existing = await pool.query('SELECT updated_at FROM senasanaya_monasteries WHERE id = $1;', [req.session.senasanayaMonasteryId]);
@@ -62,9 +84,9 @@ router.delete('/me/info', async (req, res, next) => {
     if (!row) return res.status(404).json({ error: 'Not found' });
 
     const ageMs = Date.now() - new Date(row.updated_at).getTime();
-    if (ageMs > SELF_DELETE_WINDOW_MS) {
+    if (ageMs > SELF_SERVICE_WINDOW_MS) {
       return res.status(403).json({
-        error: 'The 24-hour self-delete window for this record has passed. Submit a deletion request to a super admin instead.',
+        error: 'The self-service window for clearing this record has passed. Submit a deletion request to a super admin instead.',
       });
     }
 
@@ -80,6 +102,7 @@ router.delete('/me/info', async (req, res, next) => {
        WHERE id = $1 RETURNING *;`,
       [req.session.senasanayaMonasteryId]
     );
+    await logAudit(req, 'monastery.info.clear', {});
     res.json({ monastery: result.rows[0] });
   } catch (err) {
     next(err);
@@ -98,11 +121,50 @@ const ADVISOR_FIELDS = [
   'has_special_title', 'special_titles', 'is_employed', 'workplace',
   'designation', 'services',
 ];
-// A monastery can self-delete an advisor/resident/own-info record only
-// within this window of creation (prototype's canDeleteRecord); after
-// that it must submit a deletion request instead (POST /delete-requests
-// below), for a super admin to approve or reject.
-const SELF_DELETE_WINDOW_MS = 24 * 60 * 60 * 1000;
+// A monastery can self-delete, or self-edit, an advisor/resident/
+// own-info record only within this window of creation (prototype's
+// DELETE_WINDOW_MS, shared by its canModifyRecord() for both actions).
+// Past the window it must submit a request instead (POST
+// /delete-requests below, request_kind DELETE or EDIT) for a super
+// admin to approve or reject. Approving a DELETE request removes the
+// record directly; approving an EDIT request instead grants a fresh
+// window of this same length on that one record (see
+// hasApprovedEditUnlock) — the monastery still does the actual editing.
+const SELF_SERVICE_WINDOW_MS = 12 * 60 * 60 * 1000;
+
+// Only consulted for EDIT: DELETE never gets a "temporary unlock" the
+// way EDIT does (approving a delete request just deletes the record
+// directly instead, matching the prototype's own asymmetry).
+async function hasApprovedEditUnlock(monasteryId, targetType, targetId) {
+  const result = await pool.query(
+    `SELECT resolved_at FROM senasanaya_delete_requests
+     WHERE monastery_id = $1 AND target_type = $2 AND target_id = $3
+       AND request_kind = 'EDIT' AND status = 'APPROVED' AND resolved_at IS NOT NULL
+     ORDER BY resolved_at DESC LIMIT 1;`,
+    [monasteryId, targetType, targetId]
+  );
+  const row = result.rows[0];
+  if (!row) return false;
+  return Date.now() - new Date(row.resolved_at).getTime() <= SELF_SERVICE_WINDOW_MS;
+}
+
+async function canEditRecord(createdAt, monasteryId, targetType, targetId) {
+  const ageMs = Date.now() - new Date(createdAt).getTime();
+  if (ageMs <= SELF_SERVICE_WINDOW_MS) return true;
+  return hasApprovedEditUnlock(monasteryId, targetType, targetId);
+}
+
+// A storage failure here (e.g. a transient Cloudinary error) should
+// never fail the request that already succeeded in the DB — worst
+// case is one orphaned asset, not a user-facing error on a
+// successful upload/delete/replace.
+async function deletePhotoBestEffort(key) {
+  try {
+    await storage.deleteFile(key);
+  } catch (err) {
+    console.error('Failed to delete old senasanaya photo from storage:', err);
+  }
+}
 
 function toAdvisorRowValues(body) {
   const values = {};
@@ -119,7 +181,11 @@ router.get('/advisors', async (req, res, next) => {
       'SELECT * FROM senasanaya_advisor_monks WHERE monastery_id = $1 ORDER BY created_at DESC;',
       [req.session.senasanayaMonasteryId]
     );
-    res.json({ advisors: result.rows });
+    // is_current as an explicit field, not just "index 0 of this
+    // ORDER BY" — the print modal (Phase 6) filters on it directly,
+    // same shape as the admin aggregate /reports/advisors query.
+    const advisors = result.rows.map((row, i) => ({ ...row, is_current: i === 0 }));
+    res.json({ advisors });
   } catch (err) {
     next(err);
   }
@@ -138,6 +204,7 @@ router.post('/advisors', async (req, res, next) => {
       `INSERT INTO senasanaya_advisor_monks (${columns}) VALUES (${placeholders}) RETURNING *;`,
       [req.session.senasanayaMonasteryId, ...fields.map((f) => values[f])]
     );
+    await logAudit(req, 'advisor.create', { advisorId: result.rows[0].id, name: result.rows[0].advisor_name });
     res.status(201).json({ advisor: result.rows[0] });
   } catch (err) {
     next(err);
@@ -146,6 +213,18 @@ router.post('/advisors', async (req, res, next) => {
 
 router.put('/advisors/:id', async (req, res, next) => {
   try {
+    const existing = await pool.query(
+      'SELECT created_at FROM senasanaya_advisor_monks WHERE id = $1 AND monastery_id = $2;',
+      [req.params.id, req.session.senasanayaMonasteryId]
+    );
+    if (!existing.rows[0]) return res.status(404).json({ error: 'Not found' });
+    const eligible = await canEditRecord(existing.rows[0].created_at, req.session.senasanayaMonasteryId, 'advisor', req.params.id);
+    if (!eligible) {
+      return res.status(403).json({
+        error: 'The self-service window for editing this record has passed. Submit an edit request to a super admin instead.',
+      });
+    }
+
     const values = toAdvisorRowValues(req.body);
     const fields = Object.keys(values);
     if (fields.length === 0) return res.status(400).json({ error: 'No editable fields provided' });
@@ -156,7 +235,7 @@ router.put('/advisors/:id', async (req, res, next) => {
        WHERE id = $1 AND monastery_id = $2 RETURNING *;`,
       [req.params.id, req.session.senasanayaMonasteryId, ...fields.map((f) => values[f])]
     );
-    if (!result.rows[0]) return res.status(404).json({ error: 'Not found' });
+    await logAudit(req, 'advisor.update', { advisorId: req.params.id, fields });
     res.json({ advisor: result.rows[0] });
   } catch (err) {
     next(err);
@@ -166,16 +245,16 @@ router.put('/advisors/:id', async (req, res, next) => {
 router.delete('/advisors/:id', async (req, res, next) => {
   try {
     const existing = await pool.query(
-      'SELECT created_at FROM senasanaya_advisor_monks WHERE id = $1 AND monastery_id = $2;',
+      'SELECT created_at, photo_key FROM senasanaya_advisor_monks WHERE id = $1 AND monastery_id = $2;',
       [req.params.id, req.session.senasanayaMonasteryId]
     );
     const row = existing.rows[0];
     if (!row) return res.status(404).json({ error: 'Not found' });
 
     const ageMs = Date.now() - new Date(row.created_at).getTime();
-    if (ageMs > SELF_DELETE_WINDOW_MS) {
+    if (ageMs > SELF_SERVICE_WINDOW_MS) {
       return res.status(403).json({
-        error: 'The 24-hour self-delete window for this record has passed. Contact a super admin to have it removed.',
+        error: 'The self-service window for deleting this record has passed. Submit a deletion request to a super admin instead.',
       });
     }
 
@@ -183,7 +262,72 @@ router.delete('/advisors/:id', async (req, res, next) => {
       req.params.id,
       req.session.senasanayaMonasteryId,
     ]);
+    if (row.photo_key) await deletePhotoBestEffort(row.photo_key);
+    await logAudit(req, 'advisor.delete', { advisorId: req.params.id });
     res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Phase 9: upload (or replace) an advisor's photo. Gated by the same
+// canEditRecord window as PUT /advisors/:id, since a photo is just
+// another editable field on the record — only delivered via multipart
+// instead of the JSON body. Replacing an existing photo deletes the
+// old storage asset so it doesn't linger as an orphan.
+router.post('/advisors/:id/photo', uploadPhoto.single('photo'), async (req, res, next) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: 'photo is required' });
+    const existing = await pool.query(
+      'SELECT created_at, photo_key FROM senasanaya_advisor_monks WHERE id = $1 AND monastery_id = $2;',
+      [req.params.id, req.session.senasanayaMonasteryId]
+    );
+    const row = existing.rows[0];
+    if (!row) return res.status(404).json({ error: 'Not found' });
+    const eligible = await canEditRecord(row.created_at, req.session.senasanayaMonasteryId, 'advisor', req.params.id);
+    if (!eligible) {
+      return res.status(403).json({
+        error: 'The self-service window for editing this record has passed. Submit an edit request to a super admin instead.',
+      });
+    }
+
+    const { url, key } = await storage.saveFile(req.file.buffer, req.file.originalname, req.file.mimetype);
+    const result = await pool.query(
+      `UPDATE senasanaya_advisor_monks SET photo_url = $1, photo_key = $2, updated_at = now()
+       WHERE id = $3 AND monastery_id = $4 RETURNING *;`,
+      [url, key, req.params.id, req.session.senasanayaMonasteryId]
+    );
+    if (row.photo_key) await deletePhotoBestEffort(row.photo_key);
+    await logAudit(req, 'advisor.photo.upload', { advisorId: req.params.id });
+    res.json({ advisor: result.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/advisors/:id/photo', async (req, res, next) => {
+  try {
+    const existing = await pool.query(
+      'SELECT created_at, photo_key FROM senasanaya_advisor_monks WHERE id = $1 AND monastery_id = $2;',
+      [req.params.id, req.session.senasanayaMonasteryId]
+    );
+    const row = existing.rows[0];
+    if (!row) return res.status(404).json({ error: 'Not found' });
+    const eligible = await canEditRecord(row.created_at, req.session.senasanayaMonasteryId, 'advisor', req.params.id);
+    if (!eligible) {
+      return res.status(403).json({
+        error: 'The self-service window for editing this record has passed. Submit an edit request to a super admin instead.',
+      });
+    }
+
+    const result = await pool.query(
+      `UPDATE senasanaya_advisor_monks SET photo_url = NULL, photo_key = NULL, updated_at = now()
+       WHERE id = $1 AND monastery_id = $2 RETURNING *;`,
+      [req.params.id, req.session.senasanayaMonasteryId]
+    );
+    if (row.photo_key) await deletePhotoBestEffort(row.photo_key);
+    await logAudit(req, 'advisor.photo.remove', { advisorId: req.params.id });
+    res.json({ advisor: result.rows[0] });
   } catch (err) {
     next(err);
   }
@@ -222,13 +366,25 @@ function toResidentRowValues(body) {
   return values;
 }
 
+// Phase 10: admin_note is a private, super-admin-only field (see
+// senasanaya-admin.js's PUT /residents/:id/admin-note) — RESIDENT_FIELDS
+// above already stops a monastery from ever writing it (it's simply not
+// in that whitelist), but every read here uses SELECT * / RETURNING *,
+// so it has to be stripped on the way out too, or a monastery could see
+// it in a network tab even with no UI for it.
+function omitAdminNote(resident) {
+  if (!resident) return resident;
+  const { admin_note, ...rest } = resident;
+  return rest;
+}
+
 router.get('/residents', async (req, res, next) => {
   try {
     const result = await pool.query(
       'SELECT * FROM senasanaya_resident_monks WHERE monastery_id = $1 ORDER BY created_at DESC;',
       [req.session.senasanayaMonasteryId]
     );
-    res.json({ residents: result.rows });
+    res.json({ residents: result.rows.map(omitAdminNote) });
   } catch (err) {
     next(err);
   }
@@ -247,7 +403,8 @@ router.post('/residents', async (req, res, next) => {
       `INSERT INTO senasanaya_resident_monks (${columns}) VALUES (${placeholders}) RETURNING *;`,
       [req.session.senasanayaMonasteryId, ...fields.map((f) => values[f])]
     );
-    res.status(201).json({ resident: result.rows[0] });
+    await logAudit(req, 'resident.create', { residentId: result.rows[0].id, name: result.rows[0].full_name });
+    res.status(201).json({ resident: omitAdminNote(result.rows[0]) });
   } catch (err) {
     next(err);
   }
@@ -255,6 +412,18 @@ router.post('/residents', async (req, res, next) => {
 
 router.put('/residents/:id', async (req, res, next) => {
   try {
+    const existing = await pool.query(
+      'SELECT created_at FROM senasanaya_resident_monks WHERE id = $1 AND monastery_id = $2;',
+      [req.params.id, req.session.senasanayaMonasteryId]
+    );
+    if (!existing.rows[0]) return res.status(404).json({ error: 'Not found' });
+    const eligible = await canEditRecord(existing.rows[0].created_at, req.session.senasanayaMonasteryId, 'resident', req.params.id);
+    if (!eligible) {
+      return res.status(403).json({
+        error: 'The self-service window for editing this record has passed. Submit an edit request to a super admin instead.',
+      });
+    }
+
     const values = toResidentRowValues(req.body);
     const fields = Object.keys(values);
     if (fields.length === 0) return res.status(400).json({ error: 'No editable fields provided' });
@@ -265,8 +434,8 @@ router.put('/residents/:id', async (req, res, next) => {
        WHERE id = $1 AND monastery_id = $2 RETURNING *;`,
       [req.params.id, req.session.senasanayaMonasteryId, ...fields.map((f) => values[f])]
     );
-    if (!result.rows[0]) return res.status(404).json({ error: 'Not found' });
-    res.json({ resident: result.rows[0] });
+    await logAudit(req, 'resident.update', { residentId: req.params.id, fields });
+    res.json({ resident: omitAdminNote(result.rows[0]) });
   } catch (err) {
     next(err);
   }
@@ -275,16 +444,16 @@ router.put('/residents/:id', async (req, res, next) => {
 router.delete('/residents/:id', async (req, res, next) => {
   try {
     const existing = await pool.query(
-      'SELECT created_at FROM senasanaya_resident_monks WHERE id = $1 AND monastery_id = $2;',
+      'SELECT created_at, photo_key FROM senasanaya_resident_monks WHERE id = $1 AND monastery_id = $2;',
       [req.params.id, req.session.senasanayaMonasteryId]
     );
     const row = existing.rows[0];
     if (!row) return res.status(404).json({ error: 'Not found' });
 
     const ageMs = Date.now() - new Date(row.created_at).getTime();
-    if (ageMs > SELF_DELETE_WINDOW_MS) {
+    if (ageMs > SELF_SERVICE_WINDOW_MS) {
       return res.status(403).json({
-        error: 'The 24-hour self-delete window for this record has passed. Contact a super admin to have it removed.',
+        error: 'The self-service window for deleting this record has passed. Submit a deletion request to a super admin instead.',
       });
     }
 
@@ -292,15 +461,80 @@ router.delete('/residents/:id', async (req, res, next) => {
       req.params.id,
       req.session.senasanayaMonasteryId,
     ]);
+    if (row.photo_key) await deletePhotoBestEffort(row.photo_key);
+    await logAudit(req, 'resident.delete', { residentId: req.params.id });
     res.json({ ok: true });
   } catch (err) {
     next(err);
   }
 });
 
-// Phase 5b: deletion requests, for a record whose 24h self-delete window
-// has passed. VALID_TARGET_TYPES mirrors the DB's own CHECK constraint.
+// Phase 9: same pattern as the advisor photo routes above.
+router.post('/residents/:id/photo', uploadPhoto.single('photo'), async (req, res, next) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: 'photo is required' });
+    const existing = await pool.query(
+      'SELECT created_at, photo_key FROM senasanaya_resident_monks WHERE id = $1 AND monastery_id = $2;',
+      [req.params.id, req.session.senasanayaMonasteryId]
+    );
+    const row = existing.rows[0];
+    if (!row) return res.status(404).json({ error: 'Not found' });
+    const eligible = await canEditRecord(row.created_at, req.session.senasanayaMonasteryId, 'resident', req.params.id);
+    if (!eligible) {
+      return res.status(403).json({
+        error: 'The self-service window for editing this record has passed. Submit an edit request to a super admin instead.',
+      });
+    }
+
+    const { url, key } = await storage.saveFile(req.file.buffer, req.file.originalname, req.file.mimetype);
+    const result = await pool.query(
+      `UPDATE senasanaya_resident_monks SET photo_url = $1, photo_key = $2, updated_at = now()
+       WHERE id = $3 AND monastery_id = $4 RETURNING *;`,
+      [url, key, req.params.id, req.session.senasanayaMonasteryId]
+    );
+    if (row.photo_key) await deletePhotoBestEffort(row.photo_key);
+    await logAudit(req, 'resident.photo.upload', { residentId: req.params.id });
+    res.json({ resident: omitAdminNote(result.rows[0]) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/residents/:id/photo', async (req, res, next) => {
+  try {
+    const existing = await pool.query(
+      'SELECT created_at, photo_key FROM senasanaya_resident_monks WHERE id = $1 AND monastery_id = $2;',
+      [req.params.id, req.session.senasanayaMonasteryId]
+    );
+    const row = existing.rows[0];
+    if (!row) return res.status(404).json({ error: 'Not found' });
+    const eligible = await canEditRecord(row.created_at, req.session.senasanayaMonasteryId, 'resident', req.params.id);
+    if (!eligible) {
+      return res.status(403).json({
+        error: 'The self-service window for editing this record has passed. Submit an edit request to a super admin instead.',
+      });
+    }
+
+    const result = await pool.query(
+      `UPDATE senasanaya_resident_monks SET photo_url = NULL, photo_key = NULL, updated_at = now()
+       WHERE id = $1 AND monastery_id = $2 RETURNING *;`,
+      [req.params.id, req.session.senasanayaMonasteryId]
+    );
+    if (row.photo_key) await deletePhotoBestEffort(row.photo_key);
+    await logAudit(req, 'resident.photo.remove', { residentId: req.params.id });
+    res.json({ resident: omitAdminNote(result.rows[0]) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Phase 5b (delete) / Phase 7 (edit): requests for a record whose
+// self-service window has passed. Both kinds share this one table —
+// VALID_TARGET_TYPES/VALID_REQUEST_KINDS mirror the DB's own CHECK
+// constraints. Resolved requests (approved/rejected) are kept, not
+// deleted, so this also doubles as the monastery's own request history.
 const VALID_TARGET_TYPES = ['monastery_info', 'advisor', 'resident'];
+const VALID_REQUEST_KINDS = ['DELETE', 'EDIT'];
 
 router.get('/delete-requests', async (req, res, next) => {
   try {
@@ -316,22 +550,27 @@ router.get('/delete-requests', async (req, res, next) => {
 
 router.post('/delete-requests', async (req, res, next) => {
   try {
-    const { target_type, target_id, target_label, reason } = req.body || {};
+    const { target_type, target_id, target_label, reason, request_kind } = req.body || {};
     if (!VALID_TARGET_TYPES.includes(target_type)) {
       return res.status(400).json({ error: 'Invalid target_type.' });
+    }
+    const requestKind = request_kind || 'DELETE';
+    if (!VALID_REQUEST_KINDS.includes(requestKind)) {
+      return res.status(400).json({ error: 'Invalid request_kind.' });
     }
     if (!target_label?.trim() || !reason?.trim()) {
       return res.status(400).json({ error: 'target_label and reason are required.' });
     }
     const result = await pool.query(
-      `INSERT INTO senasanaya_delete_requests (monastery_id, target_type, target_id, target_label, reason)
-       VALUES ($1, $2, $3, $4, $5) RETURNING *;`,
-      [req.session.senasanayaMonasteryId, target_type, target_id ?? null, target_label.trim(), reason.trim()]
+      `INSERT INTO senasanaya_delete_requests (monastery_id, target_type, target_id, target_label, reason, request_kind)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *;`,
+      [req.session.senasanayaMonasteryId, target_type, target_id ?? null, target_label.trim(), reason.trim(), requestKind]
     );
+    await logAudit(req, 'request.create', { requestId: result.rows[0].id, targetType: target_type, targetId: target_id ?? null, requestKind });
     res.status(201).json({ request: result.rows[0] });
   } catch (err) {
     if (err.code === '23505') {
-      return res.status(409).json({ error: 'A deletion request for this record has already been sent to the super admin.' });
+      return res.status(409).json({ error: 'A request for this record has already been sent to the super admin.' });
     }
     next(err);
   }
@@ -358,6 +597,7 @@ router.post('/change-own-password', async (req, res, next) => {
       passwordHash,
       req.session.senasanayaMonasteryId,
     ]);
+    await logAudit(req, 'password.change_own', {});
     res.json({ ok: true });
   } catch (err) {
     next(err);

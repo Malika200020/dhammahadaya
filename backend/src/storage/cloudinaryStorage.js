@@ -36,7 +36,12 @@ async function saveFile(buffer, _originalName, _mimetype) {
 
 async function deleteFile(key) {
   ensureConfigured();
-  await cloudinary.uploader.destroy(key, { resource_type: 'image' });
+  // invalidate: true also purges Cloudinary's CDN edge caches, not just
+  // the origin asset — without it, a URL that was ever fetched keeps
+  // serving the old (deleted) image from cache for a while even though
+  // it's gone from the account, which is surprising for a "replace this
+  // photo" flow where the old URL may still be sitting in a loaded page.
+  await cloudinary.uploader.destroy(key, { resource_type: 'image', invalidate: true });
 }
 
 module.exports = { saveFile, deleteFile };

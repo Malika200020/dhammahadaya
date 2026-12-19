@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { listMyResidents, createResident, updateResident, deleteResident, listMyDeleteRequests, createMyDeleteRequest } from '../../api/senasanaya';
+import {
+  listMyResidents, createResident, updateResident, deleteResident, listMyDeleteRequests, createMyDeleteRequest,
+  uploadResidentPhoto, deleteResidentPhoto,
+} from '../../api/senasanaya';
 import { SenasanayaMonasteryNav } from '../../components/senasanaya/SenasanayaMonasteryNav';
+import { SenasanayaCountdown } from '../../components/senasanaya/SenasanayaCountdown';
+import { SenasanayaPhotoUpload } from '../../components/senasanaya/SenasanayaPhotoUpload';
+import { getModifyState } from '../../components/senasanaya/senasanayaWindow';
 import './SenasanayaResidentsPage.css';
 
 // Field list, labels and lifecycle logic taken from the client's
@@ -24,9 +30,6 @@ function getResidentStatus(r) {
   return RESIDENT_STATUS_CONFIG.find((s) => s.key === 'normal');
 }
 
-function canSelfDelete(resident) {
-  return Date.now() - new Date(resident.created_at).getTime() <= 24 * 60 * 60 * 1000;
-}
 
 const TEXT_FIELDS = [
   { field: 'full_name', label: '1. ස්වාමීන් වහන්සේගේ සම්පූර්ණ නම', required: true },
@@ -212,7 +215,7 @@ function stripEmpty(list) {
   return (list || []).filter((v) => v.trim() !== '');
 }
 
-function ResidentForm({ existing, onSaved, onCancel }) {
+function ResidentForm({ existing, onSaved, onEditBlocked, onCancel }) {
   const [form, setForm] = useState(() => makeFormFromResident(existing));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -273,6 +276,15 @@ function ResidentForm({ existing, onSaved, onCancel }) {
       }
       onSaved();
     } catch (err) {
+      // Past the self-service window, editing an existing resident now
+      // needs a super-admin-approved unlock (Phase 7) — the save itself
+      // is what surfaces this (backend-enforced), so on a 403 here we
+      // offer the "request an edit" flow instead of just showing an
+      // error the user can't act on.
+      if (existing && err.status === 403) {
+        onEditBlocked();
+        return;
+      }
       setError(err.message);
     } finally {
       setSaving(false);
@@ -503,11 +515,12 @@ function ResidentForm({ existing, onSaved, onCancel }) {
   );
 }
 
-function ResidentCard({ resident, requestPending, onEdit, onDeleted, onRequested }) {
+function ResidentCard({ resident, requests, onEdit, onDeleted, onRequested, onPhotoChanged }) {
   const [expanded, setExpanded] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState(null);
   const status = getResidentStatus(resident);
+  const { canDelete, canEdit, countdownExpiresAt, editRequestPending, deleteRequestPending } = getModifyState(resident, requests, 'resident');
 
   async function handleDelete() {
     if (!window.confirm(`"${resident.full_name}" හිමියන්ගේ තොරතුරු මැකීම ස්ථිර කරන්න.`)) return;
@@ -522,21 +535,37 @@ function ResidentCard({ resident, requestPending, onEdit, onDeleted, onRequested
     }
   }
 
-  async function handleRequestDelete() {
-    const reason = window.prompt('මැකීමට හේතුව සඳහන් කරන්න (Super Admin වෙත ඉල්ලීමක් යෙවීම සඳහා):');
+  async function submitRequest(kind, promptText) {
+    const reason = window.prompt(promptText);
     if (!reason?.trim()) return;
     setError(null);
     try {
-      await createMyDeleteRequest({ target_type: 'resident', target_id: resident.id, target_label: resident.full_name, reason });
+      await createMyDeleteRequest({ target_type: 'resident', target_id: resident.id, target_label: resident.full_name, reason, request_kind: kind });
       onRequested();
     } catch (err) {
       setError(err.message);
     }
   }
 
+  function handleRequestDelete() {
+    return submitRequest('DELETE', 'මැකීමට හේතුව සඳහන් කරන්න (Super Admin වෙත ඉල්ලීමක් යෙවීම සඳහා):');
+  }
+
+  function handleRequestEdit() {
+    return submitRequest('EDIT', 'සංස්කරණය කිරීමට හේතුව සඳහන් කරන්න (Super Admin වෙත ඉල්ලීමක් යෙවීම සඳහා):');
+  }
+
   return (
     <div className={`senasanaya-residents__card ${status.className}`}>
       <div className="senasanaya-residents__card-header" onClick={() => setExpanded((e) => !e)}>
+        <div onClick={(e) => e.stopPropagation()}>
+          <SenasanayaPhotoUpload
+            photoUrl={resident.photo_url}
+            canEdit={canEdit}
+            onUpload={(file) => uploadResidentPhoto(resident.id, file).then(onPhotoChanged)}
+            onRemove={() => deleteResidentPhoto(resident.id).then(onPhotoChanged)}
+          />
+        </div>
         <div>
           <span className="senasanaya-residents__badge">{status.badge}</span>
           <h3>{resident.full_name}</h3>
@@ -546,15 +575,24 @@ function ResidentCard({ resident, requestPending, onEdit, onDeleted, onRequested
           </p>
         </div>
         <div className="senasanaya-residents__card-actions" onClick={(e) => e.stopPropagation()}>
-          <button type="button" onClick={onEdit}>
-            සංස්කරණය
-          </button>
-          {canSelfDelete(resident) ? (
+          {countdownExpiresAt ? <SenasanayaCountdown expiresAt={countdownExpiresAt} /> : null}
+          {canEdit ? (
+            <button type="button" onClick={() => onEdit(resident, handleRequestEdit)}>
+              සංස්කරණය
+            </button>
+          ) : editRequestPending ? (
+            <span className="senasanaya-residents__delete-expired">සංස්කරණ ඉල්ලීමක් යවා ඇත</span>
+          ) : (
+            <button type="button" className="senasanaya-residents__request-delete-btn" onClick={handleRequestEdit}>
+              සංස්කරණයට ඉල්ලන්න
+            </button>
+          )}
+          {canDelete ? (
             <button type="button" className="senasanaya-residents__delete-btn" onClick={handleDelete} disabled={deleting}>
               මකන්න
             </button>
-          ) : requestPending ? (
-            <span className="senasanaya-residents__delete-expired">ඉල්ලීමක් යවා ඇත</span>
+          ) : deleteRequestPending ? (
+            <span className="senasanaya-residents__delete-expired">මකීමේ ඉල්ලීමක් යවා ඇත</span>
           ) : (
             <button type="button" className="senasanaya-residents__request-delete-btn" onClick={handleRequestDelete}>
               මකන්න ඉල්ලීම්
@@ -577,10 +615,11 @@ function ResidentCard({ resident, requestPending, onEdit, onDeleted, onRequested
 
 export function SenasanayaResidentsPage() {
   const [residents, setResidents] = useState(null);
-  const [pendingResidentIds, setPendingResidentIds] = useState(new Set());
+  const [requests, setRequests] = useState([]);
   const [error, setError] = useState(null);
   const [mode, setMode] = useState('list');
   const [editing, setEditing] = useState(null);
+  const [editBlockedHandler, setEditBlockedHandler] = useState(null);
   const [filterKey, setFilterKey] = useState(null);
 
   function reload() {
@@ -591,7 +630,7 @@ export function SenasanayaResidentsPage() {
 
   function reloadRequests() {
     return listMyDeleteRequests()
-      .then((d) => setPendingResidentIds(new Set(d.requests.filter((r) => r.target_type === 'resident').map((r) => r.target_id))))
+      .then((d) => setRequests(d.requests))
       .catch(() => {});
   }
 
@@ -609,6 +648,12 @@ export function SenasanayaResidentsPage() {
   if (error && !residents) return <p className="senasanaya-residents__error">{error}</p>;
   if (!residents) return null;
 
+  function openForm(resident, onEditBlocked) {
+    setEditing(resident);
+    setEditBlockedHandler(() => onEditBlocked || null);
+    setMode('form');
+  }
+
   if (mode === 'form') {
     return (
       <>
@@ -616,6 +661,12 @@ export function SenasanayaResidentsPage() {
         <div className="senasanaya-residents">
           <ResidentForm
             existing={editing}
+            onEditBlocked={async () => {
+              if (editBlockedHandler) await editBlockedHandler();
+              setMode('list');
+              setEditing(null);
+              reloadRequests();
+            }}
             onCancel={() => {
               setMode('list');
               setEditing(null);
@@ -637,13 +688,7 @@ export function SenasanayaResidentsPage() {
       <div className="senasanaya-residents">
         <div className="senasanaya-residents__toolbar">
           <h1>නේවාසික ස්වාමීන් වහන්සේලාගේ තොරතුරු</h1>
-          <button
-            type="button"
-            onClick={() => {
-              setEditing(null);
-              setMode('form');
-            }}
-          >
+          <button type="button" onClick={() => openForm(null, null)}>
             + නව නේවාසික ස්වාමීන් වහන්සේ
           </button>
         </div>
@@ -674,17 +719,7 @@ export function SenasanayaResidentsPage() {
           </p>
         ) : (
           filtered.map((r) => (
-            <ResidentCard
-              key={r.id}
-              resident={r}
-              requestPending={pendingResidentIds.has(r.id)}
-              onEdit={() => {
-                setEditing(r);
-                setMode('form');
-              }}
-              onDeleted={reload}
-              onRequested={reloadRequests}
-            />
+            <ResidentCard key={r.id} resident={r} requests={requests} onEdit={openForm} onDeleted={reload} onRequested={reloadRequests} onPhotoChanged={reload} />
           ))
         )}
       </div>

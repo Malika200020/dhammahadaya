@@ -93,8 +93,11 @@ export function SenasanayaMonasteryInfoPage() {
   const [infoRequestPending, setInfoRequestPending] = useState(false);
 
   function reloadDeleteRequests() {
+    // Resolved requests are now kept (Phase 7), not deleted, so this
+    // must filter to PENDING — otherwise a request that was already
+    // approved or rejected would show "ඉල්ලීමක් යවා ඇත" forever.
     listMyDeleteRequests()
-      .then((d) => setInfoRequestPending(d.requests.some((r) => r.target_type === 'monastery_info')))
+      .then((d) => setInfoRequestPending(d.requests.some((r) => r.target_type === 'monastery_info' && r.status === 'PENDING')))
       .catch(() => {});
   }
 
@@ -119,13 +122,13 @@ export function SenasanayaMonasteryInfoPage() {
       setSuccess(false);
     } catch (err) {
       if (err.status === 403) {
-        const reason = window.prompt('පැය 24 ඉක්මවා ඇති බැවින් සෘජුවම මකිය නොහැක. මැකීමට හේතුව සඳහන් කරන්න (Super Admin වෙත ඉල්ලීමක් යෙවීම සඳහා):');
+        const reason = window.prompt('පැය 12 ඉක්මවා ඇති බැවින් සෘජුවම මකිය නොහැක. මැකීමට හේතුව සඳහන් කරන්න (Super Admin වෙත ඉල්ලීමක් යෙවීම සඳහා):');
         if (!reason?.trim()) {
           setClearing(false);
           return;
         }
         try {
-          await createMyDeleteRequest({ target_type: 'monastery_info', target_label: name, reason });
+          await createMyDeleteRequest({ target_type: 'monastery_info', target_label: name, reason, request_kind: 'DELETE' });
           window.alert('දත්ත මැකීමේ ඉල්ලීම Super Admin වෙත සාර්ථකව යොමු කරන ලදී.');
           reloadDeleteRequests();
         } catch (err2) {
