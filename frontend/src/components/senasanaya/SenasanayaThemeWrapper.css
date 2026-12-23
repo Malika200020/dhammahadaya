@@ -21,4 +21,16 @@
   background: var(--color-background);
   color: var(--color-ink);
   min-height: 100vh;
+  /* This section is always this one light ivory/maroon palette — it has
+     no dark variant. Without this, a browser/OS set to dark mode (or
+     simply with no explicit light preference, which many default to
+     dark for) renders every <input>/<select>/<textarea> here using its
+     own dark native-control defaults: white text on a white
+     author-styled background, making anything typed or selected
+     invisible — confirmed live on the login page's monastery dropdown
+     and password field. color-scheme forces every native control in
+     this subtree (closed select box, its open dropdown list, text
+     input text/caret) back to light defaults regardless of the user's
+     system preference. */
+  color-scheme: light;
 }
